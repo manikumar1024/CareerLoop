@@ -15,7 +15,7 @@ export default function StudentLoginPage() {
             careerloop<span className="text-emerald-700 font-extrabold">.ai</span>
           </span>
         </Link>
-        <span className="text-xs text-muted">Student & Trainee Authentication Portal</span>
+        <span className="text-xs text-muted">Trainee Portal</span>
       </div>
 
       <main className="flex-1 flex items-center justify-center px-4 py-12">

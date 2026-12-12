@@ -40,7 +40,8 @@ export async function enqueueJob({
 
 export async function scheduleFollowUpsForTrainee(
   traineeId: string,
-  startDate: Date = new Date()
+  startDate: Date = new Date(),
+  lifecycleRef: string = "general"
 ) {
   const milestones = getConfiguredMilestones();
   const created: number[] = [];
@@ -49,11 +50,12 @@ export async function scheduleFollowUpsForTrainee(
     const scheduledDate = new Date(startDate.getTime() + days * 24 * 60 * 60 * 1000);
     await prisma.followUp.upsert({
       where: {
-        traineeId_milestoneDays: { traineeId, milestoneDays: days },
+        traineeId_lifecycleRef_milestoneDays: { traineeId, lifecycleRef, milestoneDays: days },
       },
       update: {},
       create: {
         traineeId,
+        lifecycleRef,
         milestoneDays: days,
         scheduledDate,
         isCompleted: false,

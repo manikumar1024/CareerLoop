@@ -1,17 +1,13 @@
-"use client";
-
 import React from "react";
 import Link from "next/link";
 import Footer from "@/components/Footer";
-import { 
-  GraduationCap, 
-  Building2, 
-  BookOpen, 
-  Landmark, 
-  ShieldCheck, 
-  ShieldAlert, 
+import {
+  GraduationCap,
+  Building2,
+  BookOpen,
+  Landmark,
+  ShieldCheck,
   ArrowRight,
-  Shield
 } from "lucide-react";
 
 export default function SignInDirectoryPage() {
@@ -66,20 +62,16 @@ export default function SignInDirectoryPage() {
             careerloop<span className="text-emerald-700 font-extrabold">.ai</span>
           </span>
         </Link>
-        <span className="text-xs text-muted">Role-Based Access Control (RBAC)</span>
+        <span className="text-xs text-muted">Choose your portal to sign in</span>
       </div>
 
       <main className="flex-1 max-w-5xl mx-auto w-full px-4 py-12 sm:py-16 space-y-8">
         <div className="text-center space-y-2 max-w-xl mx-auto">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sage-100 text-charcoal-800 text-[11px] font-semibold border border-sage-200">
-            <Shield className="w-3.5 h-3.5 text-emerald-700" />
-            <span>Dedicated Authentication Gateways</span>
-          </div>
           <h1 className="font-display font-extrabold text-3xl sm:text-4xl text-charcoal-800 tracking-tight">
-            Select Your Authorized Portal
+            Sign In to CareerLoop
           </h1>
           <p className="text-xs sm:text-sm text-muted">
-            CareerLoop AI enforces isolated role boundaries. Choose your organization role to sign in to your dedicated workspace.
+            Select your portal to access your workspace.
           </p>
         </div>
 

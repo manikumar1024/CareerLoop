@@ -143,11 +143,16 @@ export async function POST(req: Request) {
     const baseUrl = env.NEXTAUTH_URL || "http://localhost:3000";
     const verifyUrl = `${baseUrl}/verify-email?token=${verificationToken}`;
 
-    await sendEmail({
+    const emailResult = await sendEmail({
       to: email,
       subject: "Verify your CareerLoop email address",
-      text: `Welcome to CareerLoop, ${name}. Verify your email by visiting: ${verifyUrl}`,
+      text: `Welcome to CareerLoop, ${name}!\n\nPlease verify your email address by visiting:\n${verifyUrl}\n\nThis link expires in 24 hours.`,
     });
+
+    if (!emailResult.delivered) {
+      // Registration succeeded but email not delivered — log for ops review
+      console.error("Verification email not delivered to new user:", emailResult.error);
+    }
 
     await logAuditAction({
       userId: createdUser.id,

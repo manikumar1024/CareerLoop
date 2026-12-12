@@ -199,7 +199,8 @@ model CareerTarget {
   preferredLocations String?      // comma-separated
   targetSalaryMin  Int?
   targetSalaryMax  Int?
-  employmentType   String?        @default("FULL_TIME")
+  employmentType   String?        @default("FULL_TIME") // FULL_TIME, PART_TIME, INTERNSHIP, CONTRACT, FREELANCE
+  workMode         String?        @default("ON_SITE")   // ON_SITE, REMOTE, HYBRID
   experienceLevel  String?        @default("ENTRY")
   targetDate       DateTime?
   priority         String         @default("HIGH")
@@ -647,7 +648,8 @@ model Job {
   locationState   String         @default("National")
   salaryMin       Int?
   salaryMax       Int?
-  employmentType  String         @default("FULL_TIME")
+  employmentType  String         @default("FULL_TIME") // FULL_TIME, PART_TIME, INTERNSHIP, CONTRACT, FREELANCE
+  workMode        String         @default("ON_SITE")   // ON_SITE, REMOTE, HYBRID
   experienceLevel String         @default("ENTRY") // ENTRY, MID, SENIOR
   educationRequired String?
   status          String         @default("OPEN") // OPEN, CLOSED, FILLED, PAUSED
@@ -698,6 +700,10 @@ model Application {
 model FollowUp {
   id                     String         @id @default(cuid())
   traineeId              String
+  // lifecycleRef ties this follow-up to a specific employment lifecycle.
+  // Format: "employment:{employmentRecordId}" or "training:{enrollmentId}" or "general"
+  // This allows one trainee to have separate milestone sets per employment lifecycle.
+  lifecycleRef           String         @default("general")
   milestoneDays          Int            // 30, 90, 180, 365
   scheduledDate          DateTime
   completedDate          DateTime?
@@ -719,8 +725,10 @@ model FollowUp {
 
   trainee                TraineeProfile @relation(fields: [traineeId], references: [id], onDelete: Cascade)
 
-  @@unique([traineeId, milestoneDays])
+  // Unique per trainee + lifecycle + milestone — allows re-employment to generate new milestones
+  @@unique([traineeId, lifecycleRef, milestoneDays])
   @@index([isCompleted, scheduledDate])
+  @@index([traineeId, lifecycleRef])
 }
 
 model NonPlacementRecord {

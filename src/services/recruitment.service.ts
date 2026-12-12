@@ -203,16 +203,23 @@ export async function transitionApplicationStatus({
         data: { currentStatus: "EMPLOYED" },
       });
 
+      // Use lifecycleRef scoped to this employment record so re-employment creates fresh milestones
+      const lifecycleRef = `employment:${employment.id}`;
       const milestones = getConfiguredMilestones();
       for (const days of milestones) {
         const scheduledDate = new Date(startDate.getTime() + days * 24 * 60 * 60 * 1000);
         await tx.followUp.upsert({
           where: {
-            traineeId_milestoneDays: { traineeId: app.traineeId, milestoneDays: days },
+            traineeId_lifecycleRef_milestoneDays: {
+              traineeId: app.traineeId,
+              lifecycleRef,
+              milestoneDays: days,
+            },
           },
           update: {},
           create: {
             traineeId: app.traineeId,
+            lifecycleRef,
             milestoneDays: days,
             scheduledDate,
             isCompleted: false,

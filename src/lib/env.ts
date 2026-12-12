@@ -31,6 +31,7 @@ const envSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   EMAIL_FROM: z.string().email().optional(),
+  RESEND_API_KEY: z.string().optional(),
   ENABLE_DEMO_AUTH: z.enum(["true", "false"]).optional(),
 });
 
@@ -59,6 +60,7 @@ export function getEnv(): AppEnv {
     SMTP_USER: process.env.SMTP_USER || undefined,
     SMTP_PASS: process.env.SMTP_PASS || undefined,
     EMAIL_FROM: process.env.EMAIL_FROM || undefined,
+    RESEND_API_KEY: process.env.RESEND_API_KEY || undefined,
     ENABLE_DEMO_AUTH: process.env.ENABLE_DEMO_AUTH || undefined,
   });
 

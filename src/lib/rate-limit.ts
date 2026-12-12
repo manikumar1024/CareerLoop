@@ -1,16 +1,18 @@
 interface RateLimitEntry {
   timestamps: number[];
+  windowMs: number; // each key tracks its own policy window
 }
 
 const store = new Map<string, RateLimitEntry>();
 let lastCleanup = Date.now();
 
-function cleanupExpired(windowMs: number) {
+function cleanupExpired() {
   const now = Date.now();
   if (now - lastCleanup < 60_000) return;
   lastCleanup = now;
-  const cutoff = now - windowMs;
   store.forEach((entry, key) => {
+    // Use the per-key windowMs so we never apply one policy's cutoff to another
+    const cutoff = now - entry.windowMs;
     entry.timestamps = entry.timestamps.filter((ts) => ts > cutoff);
     if (entry.timestamps.length === 0) {
       store.delete(key);
@@ -30,9 +32,9 @@ export function checkRateLimit(
 ): RateLimitResult {
   const now = Date.now();
   const cutoff = now - windowMs;
-  cleanupExpired(windowMs);
+  cleanupExpired();
 
-  const entry = store.get(key) || { timestamps: [] };
+  const entry = store.get(key) || { timestamps: [], windowMs };
   entry.timestamps = entry.timestamps.filter((ts) => ts > cutoff);
 
   if (entry.timestamps.length >= limit) {

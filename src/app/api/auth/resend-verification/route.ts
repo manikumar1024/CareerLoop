@@ -64,11 +64,15 @@ export async function POST(req: Request) {
       const baseUrl = env.NEXTAUTH_URL || "http://localhost:3000";
       const verifyUrl = `${baseUrl}/verify-email?token=${token}`;
 
-      await sendEmail({
+      const emailResult = await sendEmail({
         to: user.email,
         subject: "Verify your CareerLoop email address",
-        text: `Hello ${user.name || "there"}, please verify your CareerLoop email address by visiting: ${verifyUrl}`,
+        text: `Hello ${user.name || "there"},\n\nPlease verify your CareerLoop email address by visiting:\n${verifyUrl}\n\nThis link expires in 24 hours.`,
       });
+
+      if (!emailResult.delivered) {
+        console.error("Resend verification email not delivered:", emailResult.error);
+      }
 
       await logAuditAction({
         userId: user.id,

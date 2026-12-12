@@ -49,11 +49,16 @@ export async function POST(req: Request) {
       const baseUrl = env.NEXTAUTH_URL || "http://localhost:3000";
       const resetUrl = `${baseUrl}/reset-password?token=${token}`;
 
-      await sendEmail({
+      const emailResult = await sendEmail({
         to: user.email,
         subject: "Reset your CareerLoop password",
-        text: `Use this link within 1 hour to reset your CareerLoop password: ${resetUrl}`,
+        text: `Use this link within 1 hour to reset your CareerLoop password: ${resetUrl}\n\nIf you did not request this, you can safely ignore this email.`,
       });
+
+      if (!emailResult.delivered) {
+        // Log but do not expose delivery failure — prevents account enumeration
+        console.error("Password reset email not delivered:", emailResult.error);
+      }
 
       await logAuditAction({
         userId: user.id,
