@@ -33,7 +33,7 @@ export default async function AdminOutcomesPage({
     include: {
       user: true,
       enrollments: { include: { program: true } },
-      certifications: true,
+      credentials: true,
       employmentRecords: { where: { isCurrent: true } },
       selfEmployments: true,
       apprenticeships: true,

@@ -15,7 +15,7 @@ export async function GET(req: Request) {
       include: {
         user: true,
         enrollments: { include: { program: true } },
-        certifications: true,
+        credentials: true,
         employmentRecords: true,
         selfEmployments: true,
         apprenticeships: true,
@@ -42,7 +42,7 @@ export async function GET(req: Request) {
 
     trainees.forEach((t) => {
       const prog = t.enrollments[0]?.program?.title || "N/A";
-      const cert = t.certifications[0]?.certificateNumber || "None";
+      const cert = t.credentials[0]?.certificateNumber || "None";
       const emp = t.employmentRecords[0];
       const selfBiz = t.selfEmployments[0];
       const appr = t.apprenticeships[0];
@@ -59,7 +59,7 @@ export async function GET(req: Request) {
           `"${t.district}"`,
           `"${t.currentStatus}"`,
           `"${prog}"`,
-          `"${t.certifications.length > 0 ? "YES" : "NO"}"`,
+          `"${t.credentials.length > 0 ? "YES" : "NO"}"`,
           `"${cert}"`,
           `"${employer}"`,
           `"${salary}"`,

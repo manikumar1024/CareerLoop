@@ -62,7 +62,7 @@ export default async function RoadmapPage() {
       careerTarget: true,
       skills: { include: { skill: true } },
       projects: true,
-      certifications: true,
+      credentials: true,
       employmentRecords: true,
       skillEvidence: true,
       roadmap: {
@@ -118,9 +118,9 @@ export default async function RoadmapPage() {
         developingSkills: skillGapSummary.developing,
         missingRequiredSkills: skillGapSummary.missing,
         projectCount: trainee.projects.length,
-        certificationCount: trainee.certifications.length,
-        verifiedCertifications: trainee.certifications.filter(
-          (c) => c.verificationStatus === "VERIFIED" || c.verificationStatus === "PROVIDER_VERIFIED"
+        certificationCount: trainee.credentials.length,
+        verifiedCertifications: trainee.credentials.filter(
+          (c) => c.status === "VERIFIED" || c.status === "PROVIDER_VERIFIED"
         ).length,
         employmentRecordCount: trainee.employmentRecords.length,
         evidenceCount: trainee.skillEvidence.length,
@@ -191,7 +191,7 @@ export default async function RoadmapPage() {
               No Career Goal Set
             </h3>
             <p className="text-xs text-muted mt-1 max-w-sm">
-              Tell CareerLoop where you want to go, and we'll build a personalized skill roadmap based on your current profile.
+              Tell CareerLoop where you want to go, and we&apos;ll build a personalized skill roadmap based on your current profile.
             </p>
           </div>
           <Link
@@ -312,7 +312,7 @@ export default async function RoadmapPage() {
                     <ReadinessBar value={readiness.breakdown.skills} label="Skills" color="bg-emerald-600" />
                     <ReadinessBar value={readiness.breakdown.projects} label="Projects" color="bg-blue-500" />
                     <ReadinessBar value={readiness.breakdown.experience} label="Experience" color="bg-amber-500" />
-                    <ReadinessBar value={readiness.breakdown.certifications} label="Certifications" color="bg-purple-500" />
+                    <ReadinessBar value={readiness.breakdown.certifications} label="Credentials" color="bg-purple-500" />
                     <ReadinessBar value={readiness.breakdown.evidence} label="Evidence" color="bg-red-500" />
                   </div>
                   <p className="text-[11px] text-muted leading-relaxed border-t border-border/50 pt-3">

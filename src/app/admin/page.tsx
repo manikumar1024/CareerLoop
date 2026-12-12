@@ -8,7 +8,6 @@ import WageProgressionChart from "@/components/Charts/WageProgressionChart";
 import NonPlacementPie from "@/components/Charts/NonPlacementPie";
 import EmptyState from "@/components/EmptyState";
 import { getLongitudinalOverview, getNonPlacementDistribution, getDistrictAnalytics } from "@/lib/analytics";
-import { synthesizeGovernmentPolicyInsights } from "@/lib/ai-service";
 import { formatCurrency, formatPercent } from "@/lib/utils";
 import { 
   Landmark, 
@@ -38,8 +37,7 @@ export default async function AdminDashboardPage() {
 
   // Retention chart data — only show real database values
   const retentionCurve = metrics.hasData ? [
-    { milestone: "Placement", rate: 100 },
-    { milestone: "30 Days", rate: metrics.retention90Days > 0 ? 99 : 0 },
+    { milestone: "Placement", rate: metrics.overallEmploymentRate },
     { milestone: "90 Days", rate: metrics.retention90Days },
     { milestone: "180 Days", rate: metrics.retention180Days },
     { milestone: "365 Days", rate: metrics.retention365Days },
@@ -50,15 +48,6 @@ export default async function AdminDashboardPage() {
     { stage: "Initial Placement", avgSalary: metrics.avgInitialSalary },
     { stage: "Month 6 Milestone", avgSalary: metrics.avgCurrentSalary > 0 ? metrics.avgCurrentSalary : metrics.avgInitialSalary },
   ] : [];
-
-  // AI Policy Insights
-  const policyInsights = synthesizeGovernmentPolicyInsights({
-    totalTrainees: metrics.totalTrainees,
-    retention90Days: metrics.retention90Days,
-    retention180Days: metrics.retention180Days,
-    topNonPlacementReasons: nonPlacementReasons,
-    districtBreakdown: districtData,
-  });
 
   return (
     <div className="space-y-8">
@@ -136,49 +125,6 @@ export default async function AdminDashboardPage() {
           <span className="font-mono text-emerald-800 bg-white px-2.5 py-1 rounded-lg border border-border">npm run db:seed</span>
         </div>
       )}
-
-      {/* AI Policy Interventions Alert Carousel */}
-      <div className="bg-charcoal-800 text-white rounded-3xl p-6 sm:p-8 space-y-4 shadow-elevated relative overflow-hidden">
-        <div className="flex items-center justify-between pb-3 border-b border-white/10">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-emerald-400" />
-            <h3 className="font-display font-bold text-base text-white">
-              AI Policy Interventions & Synthesized Alerts
-            </h3>
-          </div>
-          <Link href="/admin/reports" className="text-xs text-emerald-300 hover:text-white font-semibold">
-            View All Directives →
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {policyInsights.slice(0, 2).map((item) => (
-            <div
-              key={item.id}
-              className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-2 text-xs"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold">
-                  {item.priority} PRIORITY
-                </span>
-                {item.district && <span className="text-white/70 text-[11px]">District: {item.district}</span>}
-              </div>
-
-              <h4 className="font-bold text-white text-sm">
-                {item.issueSummary}
-              </h4>
-
-              <p className="text-sage-200/90 leading-relaxed text-[11px]">
-                <strong>Directive:</strong> {item.recommendedAction}
-              </p>
-
-              <p className="text-[10px] text-white/50 pt-1 border-t border-white/10">
-                Evidence: {item.dataEvidence}
-              </p>
-            </div>
-          ))}
-        </div>
-      </div>
 
       {/* Visual Analytics Grid: Retention Curve + Wage Progression */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">

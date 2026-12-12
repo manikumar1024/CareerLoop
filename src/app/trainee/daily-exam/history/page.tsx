@@ -68,7 +68,7 @@ export default async function ExamHistoryPage() {
           href="/trainee/daily-exam/take"
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-700 to-amber-900 text-white font-semibold text-sm shadow-md hover:shadow-amber-900/20 hover:scale-[1.02] transition"
         >
-          Take Today's Exam <ArrowRight className="w-4 h-4" />
+          Take Today&apos;s Exam <ArrowRight className="w-4 h-4" />
         </Link>
       </div>
 

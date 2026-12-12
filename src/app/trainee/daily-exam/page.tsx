@@ -53,7 +53,7 @@ export default async function DailyExamPage() {
   // Streak
   let streak = 0;
   const sortedDates = Array.from(new Set(history.map(a => a.exam.date))).sort().reverse();
-  let expectedDate = new Date();
+  const expectedDate = new Date();
   for (const dateStr of sortedDates) {
     const exp = expectedDate.toISOString().split("T")[0];
     if (dateStr === exp) { streak++; expectedDate.setDate(expectedDate.getDate() - 1); }

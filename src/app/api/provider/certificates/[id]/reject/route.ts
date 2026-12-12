@@ -1,76 +1,71 @@
-import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { NextResponse } from "next/server";
+import { z } from "zod";
 import prisma from "@/lib/prisma";
-import { logAuditAction } from "@/lib/audit";
+import { requireAuth, hasOrganizationAccess } from "@/lib/authz";
+import { transitionCredentialStatus } from "@/services/credential.service";
+
+const rejectSchema = z.object({
+  reason: z.string().trim().min(3, "Rejection reason is required").max(500),
+  notes: z.string().trim().max(500).optional(),
+});
 
 export async function POST(
-  req: NextRequest,
-  { params }: { params: { id: string } }
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
 ) {
-  try {
-    const user = await getCurrentUser();
-    if (!user || (user.role !== "TRAINING_PROVIDER" && user.role !== "GOVERNMENT_ADMIN")) {
-      return NextResponse.json({ error: "Unauthorized: Training Provider or Admin access required." }, { status: 401 });
-    }
+  const { id } = await params;
+  const auth = await requireAuth({ roles: ["TRAINING_PROVIDER"], requireApproved: true });
+  if (!auth.ok) return auth.response;
+  const { ctx } = auth;
 
-    const body = await req.json().catch(() => ({}));
-    const { reason, comments } = body;
-    const finalComments = reason || comments;
+  const credential = await prisma.credential.findUnique({
+    where: { id },
+    select: { id: true, providerId: true },
+  });
 
-    if (!finalComments || finalComments.trim().length === 0) {
-      return NextResponse.json(
-        { error: "A rejection reason must be provided to help the student understand why authentication failed." },
-        { status: 400 }
-      );
-    }
+  if (!credential) {
+    return NextResponse.json({ error: "Credential not found" }, { status: 404 });
+  }
 
-    const certificate = await prisma.certificate.update({
-      where: { id: params.id },
-      data: {
-        status: "REJECTED",
-        reviewerId: user.id,
-        reviewedAt: new Date(),
-        reviewerComments: finalComments.trim(),
-      },
-      include: {
-        student: { select: { id: true, name: true, email: true } },
-      },
-    });
-
-    if (certificate.certificateExternalId) {
-      await prisma.certification.updateMany({
-        where: { certificateNumber: certificate.certificateExternalId },
-        data: {
-          verificationStatus: "REJECTED",
-          verifiedAt: new Date(),
-          verificationNotes: finalComments.trim(),
-        },
-      }).catch((e) => console.error("Certification rejection sync error:", e));
-    }
-
-    await logAuditAction({
-      userId: user.id,
-      role: user.role,
-      action: "REJECTED_CERTIFICATE",
-      targetEntity: "Certificate",
-      targetEntityId: certificate.id,
-      metadata: {
-        studentId: certificate.studentId,
-        certificateName: certificate.certificateName,
-        reason: finalComments.trim(),
-      },
-    });
-
-    return NextResponse.json({
-      success: true,
-      message: "Certificate rejected.",
-      data: certificate,
-    });
-  } catch (error: any) {
-    console.error("Error rejecting certificate:", error);
+  if (
+    !credential.providerId ||
+    !hasOrganizationAccess(ctx, "TRAINING_PROVIDER", credential.providerId, [
+      "OWNER",
+      "ADMIN",
+      "REVIEWER",
+      "TRAINER",
+    ])
+  ) {
     return NextResponse.json(
-      { error: "Failed to reject certificate", message: error.message },
-      { status: 500 }
+      { error: "Forbidden: credential belongs to another organization" },
+      { status: 403 }
+    );
+  }
+
+  const body = await req.json().catch(() => ({}));
+  const parsed = rejectSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "Rejection reason is required" },
+      { status: 400 }
+    );
+  }
+
+  try {
+    const updated = await transitionCredentialStatus({
+      credentialId: credential.id,
+      toStatus: "REJECTED",
+      actorUserId: ctx.userId,
+      actorRole: ctx.role,
+      reason: parsed.data.reason,
+      notes: parsed.data.notes,
+    });
+
+    return NextResponse.json({ success: true, data: updated });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Rejection failed" },
+      { status: 400 }
     );
   }
 }

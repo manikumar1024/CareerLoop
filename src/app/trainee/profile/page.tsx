@@ -32,7 +32,7 @@ export default async function TraineeProfilePage() {
       user: true,
       skills: { include: { skill: true } },
       projects: { orderBy: { createdAt: "desc" } },
-      certifications: { include: { program: true }, orderBy: { issueDate: "desc" } },
+      credentials: { include: { program: true }, orderBy: { issueDate: "desc" } },
     },
   });
 
@@ -404,24 +404,24 @@ export default async function TraineeProfilePage() {
           <div className="flex items-center gap-2">
             <Award className="w-5 h-5 text-emerald-800" />
             <h3 className="font-display font-bold text-base text-charcoal-800">
-              Verifiable Certifications & Credentials ({trainee.certifications.length})
+              Verifiable Certifications & Credentials ({trainee.credentials.length})
             </h3>
           </div>
           <a
-            href="/trainee/credentials"
+            href="/trainee/certifications"
             className="text-xs font-semibold text-emerald-800 hover:underline"
           >
             Open Verifiable Passbook →
           </a>
         </div>
 
-        {trainee.certifications.length === 0 ? (
+        {trainee.credentials.length === 0 ? (
           <p className="text-xs text-muted italic py-4 text-center">
             No certifications issued yet. Complete program assessments to earn cryptographically verifiable credentials.
           </p>
         ) : (
           <div className="space-y-3 pt-2">
-            {trainee.certifications.map((cert) => (
+            {trainee.credentials.map((cert) => (
               <div
                 key={cert.id}
                 className="p-4 rounded-2xl bg-white border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"

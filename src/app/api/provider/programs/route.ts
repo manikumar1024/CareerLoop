@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
               },
               orderBy: { enrollmentDate: "desc" },
             },
-            certifications: true,
+            credentials: true,
           },
           orderBy: { createdAt: "desc" },
         },

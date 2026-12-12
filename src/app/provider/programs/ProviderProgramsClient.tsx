@@ -78,7 +78,7 @@ interface ProgramItem {
   status: string;
   batches: BatchItem[];
   enrollments: EnrollmentItem[];
-  certifications: any[];
+  credentials: any[];
   createdAt: string | Date;
 }
 
@@ -157,7 +157,7 @@ export default function ProviderProgramsClient({
         ...data.program,
         batches: [],
         enrollments: [],
-        certifications: [],
+        credentials: [],
       };
 
       setPrograms([created, ...programs]);
@@ -249,7 +249,7 @@ export default function ProviderProgramsClient({
   const totalBatches = allBatches.length;
   const allEnrollments = programs.flatMap((p) => p.enrollments);
   const totalEnrolled = allEnrollments.length;
-  const totalCertified = programs.reduce((acc, p) => acc + p.certifications.length, 0);
+  const totalCertified = programs.reduce((acc, p) => acc + p.credentials.length, 0);
 
   return (
     <div className="space-y-8 max-w-6xl pb-12">

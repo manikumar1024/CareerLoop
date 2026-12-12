@@ -187,7 +187,7 @@ export default function ResumeUploadManager({
                 AI Resume Synchronization
               </h4>
               <p className="text-[11px] text-muted">
-                Upload your resume (PDF, DOCX, TXT) to automatically extract and verify your skills and projects.
+                Upload your resume (PDF or TXT) to automatically extract and verify your skills and projects.
               </p>
             </div>
           </div>
@@ -264,7 +264,7 @@ export default function ResumeUploadManager({
             <input
               ref={fileInputRef}
               type="file"
-              accept=".pdf,.docx,.txt"
+              accept=".pdf,.txt"
               className="hidden"
               onChange={handleFileSelect}
             />

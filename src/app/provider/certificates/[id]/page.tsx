@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useCallback, useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -26,11 +26,7 @@ export default function ProviderCertificateInspectPage() {
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [rejectionReason, setRejectionReason] = useState("");
 
-  useEffect(() => {
-    fetchCert();
-  }, [certificateId]);
-
-  const fetchCert = async () => {
+  const fetchCert = useCallback(async () => {
     try {
       const res = await fetch(`/api/certificates/${certificateId}`);
       const data = await res.json();
@@ -42,7 +38,11 @@ export default function ProviderCertificateInspectPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [certificateId]);
+
+  useEffect(() => {
+    void fetchCert();
+  }, [fetchCert]);
 
   const handleApprove = async () => {
     setActionLoading(true);
@@ -157,10 +157,10 @@ export default function ProviderCertificateInspectPage() {
             <Award className="w-6 h-6" />
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold font-serif text-stone-900">
-            {cert.certificateName}
+            {cert.title || cert.certificateName}
           </h1>
           <p className="text-stone-500 text-sm mt-1 flex items-center gap-2">
-            <Building2 className="w-4 h-4 text-stone-400" /> {cert.issuingOrganization}
+            <Building2 className="w-4 h-4 text-stone-400" /> {cert.issuingAuthority || cert.issuingOrganization}
           </p>
         </div>
 
@@ -172,7 +172,7 @@ export default function ProviderCertificateInspectPage() {
           <div>
             <p className="text-xs text-stone-400 font-medium">Submitted by Trainee</p>
             <p className="font-semibold text-stone-900 text-sm">
-              {cert.student?.name || "Trainee"} ({cert.student?.email})
+              {cert.trainee?.user?.name || cert.student?.name || "Trainee"} ({cert.trainee?.user?.email || cert.student?.email || "Email unavailable"})
             </p>
           </div>
         </div>
@@ -191,7 +191,7 @@ export default function ProviderCertificateInspectPage() {
           <div className="p-4 rounded-xl border border-stone-200 space-y-1">
             <span className="text-stone-400 font-medium">Credential ID</span>
             <p className="font-semibold text-stone-800 text-sm">
-              {cert.certificateExternalId || "N/A"}
+              {cert.externalCredentialId || cert.certificateExternalId || "N/A"}
             </p>
           </div>
 
@@ -227,7 +227,7 @@ export default function ProviderCertificateInspectPage() {
         )}
 
         {/* Actions Bar */}
-        {cert.status === "PENDING" && (
+        {cert.status === "PENDING_VERIFICATION" && (
           <div className="pt-6 border-t border-stone-100 flex flex-col sm:flex-row items-center justify-end gap-3">
             <button
               onClick={() => setRejectModalOpen(true)}

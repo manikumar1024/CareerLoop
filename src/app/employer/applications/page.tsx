@@ -53,7 +53,7 @@ export default async function EmployerApplicationsPage({
         include: {
           user: true,
           skills: { include: { skill: true } },
-          certifications: true,
+          credentials: true,
           enrollments: { include: { program: true } },
         },
       },
@@ -155,8 +155,8 @@ export default async function EmployerApplicationsPage({
           {applications.map(app => {
             const trainee = app.trainee;
             const verifiedSkills = trainee.skills.filter(s => s.verifiedByAssessment || s.verifiedByEmployer);
-            const certCount = trainee.certifications.filter(
-              c => c.verificationStatus === "VERIFIED" || c.verificationStatus === "PROVIDER_VERIFIED"
+            const certCount = trainee.credentials.filter(
+              c => c.status === "VERIFIED" || c.status === "PROVIDER_VERIFIED"
             ).length;
 
             return (

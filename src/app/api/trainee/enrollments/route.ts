@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
           },
           orderBy: { enrollmentDate: "desc" },
         },
-        certifications: {
+        credentials: {
           include: {
             program: true,
           },
@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       success: true,
       enrollments: trainee.enrollments,
-      certifications: trainee.certifications,
+      credentials: trainee.credentials,
     });
   } catch (error: any) {
     console.error("GET /api/trainee/enrollments error:", error);

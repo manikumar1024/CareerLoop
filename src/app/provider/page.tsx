@@ -37,12 +37,12 @@ export default async function ProviderDashboardPage() {
                   employmentRecords: { where: { isCurrent: true } },
                   selfEmployments: true,
                   apprenticeships: true,
-                  certifications: true,
+                  credentials: true,
                 },
               },
             },
           },
-          certifications: true,
+          credentials: true,
         },
       },
     },
@@ -61,7 +61,7 @@ export default async function ProviderDashboardPage() {
 
   const allEnrollments = provider.programs.flatMap((p) => p.enrollments);
   const totalEnrolled = allEnrollments.length;
-  const totalCertified = provider.programs.reduce((acc, p) => acc + p.certifications.length, 0);
+  const totalCertified = provider.programs.reduce((acc, p) => acc + p.credentials.length, 0);
   const activeTrainers = provider.trainers.filter((t) => t.status === "ACTIVE").length;
 
   const placedTrainees = allEnrollments.filter(
@@ -170,7 +170,7 @@ export default async function ProviderDashboardPage() {
           <div className="space-y-4">
             {provider.programs.map((program) => {
               const enrolledCount = program.enrollments.length;
-              const certCount = program.certifications.length;
+              const certCount = program.credentials.length;
               const placedInProg = program.enrollments.filter(
                 (e) =>
                   e.trainee.employmentRecords.length > 0 ||

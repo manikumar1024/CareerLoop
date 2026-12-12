@@ -100,7 +100,7 @@ export default async function AdminDistrictsPage() {
                       {d.avgSalary > 0 ? formatCurrency(d.avgSalary) : "—"}
                     </td>
                     <td className="py-3.5 pl-4 text-muted">
-                      {d.nonPlacementCount} reported
+                      {d.responseRate90}% response
                     </td>
                   </tr>
                 ))}

@@ -27,7 +27,7 @@ export async function GET() {
         careerTarget: true,
         skills: { include: { skill: true } },
         projects: true,
-        certifications: true,
+        credentials: true,
         employmentRecords: true,
         skillEvidence: true,
         roadmap: { include: { items: { include: { skill: true } } } },
@@ -44,7 +44,7 @@ export async function GET() {
         hasCareerTarget: false,
         readiness: {
           overall: null,
-          breakdown: { skills: null, projects: null, experience: null, certifications: null, evidence: null },
+          breakdown: { skills: null, projects: null, experience: null, credentials: null, evidence: null },
           explanation: "Set your Career Target to unlock your personalized Career Readiness score.",
           dataQuality: "INSUFFICIENT",
         },
@@ -74,7 +74,7 @@ export async function GET() {
         careerTarget: trainee.careerTarget,
         readiness: {
           overall: null,
-          breakdown: { skills: null, projects: null, experience: null, certifications: null, evidence: null },
+          breakdown: { skills: null, projects: null, experience: null, credentials: null, evidence: null },
           explanation: `No structured career requirements found for "${trainee.careerTarget.targetRole}". Add skills to your profile to begin tracking progress.`,
           dataQuality: "INSUFFICIENT",
         },
@@ -118,9 +118,9 @@ export async function GET() {
       developingSkills,
       missingRequiredSkills: missingRequired,
       projectCount: trainee.projects.length,
-      certificationCount: trainee.certifications.length,
-      verifiedCertifications: trainee.certifications.filter(
-        (c) => c.verificationStatus === "VERIFIED" || c.verificationStatus === "PROVIDER_VERIFIED"
+      certificationCount: trainee.credentials.length,
+      verifiedCertifications: trainee.credentials.filter(
+        (c) => c.status === "VERIFIED" || c.status === "PROVIDER_VERIFIED"
       ).length,
       employmentRecordCount: trainee.employmentRecords.length,
       evidenceCount: trainee.skillEvidence.length,

@@ -1,0 +1,31 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "../.test-dist",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "target": "ES2020",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "rootDir": ".."
+  },
+  "include": [
+    "unit/**/*.ts",
+    "../src/lib/env.ts",
+    "../src/lib/rate-limit.ts",
+    "../src/lib/crypto.ts",
+    "../src/lib/auth.ts",
+    "../src/lib/authz.ts",
+    "../src/lib/audit.ts",
+    "../src/lib/email.ts",
+    "../src/lib/logger.ts",
+    "../src/lib/prisma.ts",
+    "../src/lib/storage.ts",
+    "../src/lib/analytics.ts",
+    "../src/lib/ai-service.ts",
+    "../src/services/credential.service.ts",
+    "../src/services/recruitment.service.ts",
+    "../src/services/job-runner.service.ts"
+  ]
+}

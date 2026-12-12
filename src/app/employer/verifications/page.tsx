@@ -28,7 +28,7 @@ export default async function EmployerVerificationsPage() {
       ],
     },
     include: {
-      trainee: { include: { user: true, skills: { include: { skill: true } }, certifications: true } },
+      trainee: { include: { user: true, skills: { include: { skill: true } }, credentials: true } },
     },
     orderBy: { createdAt: "desc" },
   });
@@ -117,7 +117,7 @@ export default async function EmployerVerificationsPage() {
                     <p>Joining Date: <strong>{formatDate(record.startDate)}</strong></p>
                     <p>Type: <strong>{record.employmentType.replace(/_/g, " ")}</strong></p>
                     <p>Skill Relevance Rating: <strong>{record.skillRelevanceScore} / 5</strong></p>
-                    <p>Certifications: <strong>{record.trainee.certifications.length} verified credential(s)</strong></p>
+                    <p>credentials: <strong>{record.trainee.credentials.length} verified credential(s)</strong></p>
                   </div>
 
                   {record.verificationNotes && (

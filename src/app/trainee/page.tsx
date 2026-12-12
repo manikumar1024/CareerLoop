@@ -7,7 +7,6 @@ import StatusBadge from "@/components/StatusBadge";
 import SkillBadge from "@/components/SkillBadge";
 import Timeline, { TimelineEvent } from "@/components/Timeline";
 import EmptyState from "@/components/EmptyState";
-import { evaluateEmployabilityRisk } from "@/lib/ai-service";
 import { computeSkillGap, calculateCareerReadiness } from "@/lib/career-engine";
 import { formatCurrency } from "@/lib/utils";
 import { 
@@ -28,7 +27,7 @@ export default async function TraineeDashboardPage() {
     include: {
       skills: { include: { skill: true } },
       enrollments: { include: { program: true, assessments: true } },
-      certifications: { include: { program: true } },
+      credentials: { include: { program: true } },
       employmentRecords: { include: { employer: true } },
       selfEmployments: true,
       apprenticeships: true,
@@ -92,9 +91,9 @@ export default async function TraineeDashboardPage() {
         developingSkills,
         missingRequiredSkills: missingRequired,
         projectCount: trainee.projects.length,
-        certificationCount: trainee.certifications.length,
-        verifiedCertifications: trainee.certifications.filter(
-          (c) => c.verificationStatus === "VERIFIED" || c.verificationStatus === "PROVIDER_VERIFIED"
+        certificationCount: trainee.credentials.length,
+        verifiedCertifications: trainee.credentials.filter(
+          (c) => c.status === "VERIFIED"
         ).length,
         employmentRecordCount: trainee.employmentRecords.length,
         evidenceCount: trainee.skillEvidence.length,
@@ -102,20 +101,6 @@ export default async function TraineeDashboardPage() {
       });
     }
   }
-
-  // ── AI employability risk (only when we have real data) ──────────────────
-  const activeEnrollment = trainee.enrollments[0];
-  const assessment = activeEnrollment?.assessments[0];
-  const riskReport = evaluateEmployabilityRisk({
-    traineeId: trainee.traineeId,
-    attendancePercentage: activeEnrollment?.attendancePercentage ?? undefined,
-    assessmentScore: assessment?.scoreObtained ?? undefined,
-    skillsCount: trainee.skills.length,
-    isEmployed: trainee.employmentRecords.length > 0 || trainee.selfEmployments.length > 0,
-    hasCertifiedCredentials: trainee.certifications.some(
-      (c: any) => c.verificationStatus === "VERIFIED" || c.verificationStatus === "PROVIDER_VERIFIED"
-    ),
-  });
 
   // ── Roadmap progress ─────────────────────────────────────────────────────
   const roadmapTotal = trainee.roadmap?.items.length ?? 0;
@@ -142,15 +127,15 @@ export default async function TraineeDashboardPage() {
     });
   });
 
-  trainee.certifications.forEach((c) => {
+  trainee.credentials.forEach((c) => {
     timelineEvents.push({
       id: c.id,
       type: "CERTIFICATION",
-      title: `Certified: ${c.program.title}`,
+      title: `Credential: ${c.program?.title || c.title}`,
       subtitle: `Credential: ${c.certificateNumber}`,
       date: c.issueDate,
-      details: `${c.verificationStatus.replace(/_/g, " ")}`,
-      isVerified: c.verificationStatus === "VERIFIED" || c.verificationStatus === "PROVIDER_VERIFIED",
+      details: `${c.status.replace(/_/g, " ")}`,
+      isVerified: c.status === "VERIFIED",
     });
   });
 
@@ -417,8 +402,8 @@ export default async function TraineeDashboardPage() {
         hasTarget={!!trainee.careerTarget}
         hasProjects={trainee.projects.length > 0}
         completedFollowUpsCount={trainee.followUps.filter((f) => f.isCompleted).length}
-        verifiedCertificationsCount={trainee.certifications.filter(
-          (c) => c.verificationStatus === "VERIFIED" || c.verificationStatus === "PROVIDER_VERIFIED"
+        verifiedCertificationsCount={trainee.credentials.filter(
+          (c) => c.status === "VERIFIED"
         ).length}
         hasVerifiedEmployment={trainee.employmentRecords.some(
           (e) => e.verificationStatus === "EMPLOYER_VERIFIED"
@@ -443,12 +428,12 @@ export default async function TraineeDashboardPage() {
             </p>
           </div>
           <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-800 mt-4 group-hover:translate-x-0.5 transition-transform">
-            Take Today's Exam <ArrowRight className="w-3.5 h-3.5" />
+            Take Today&apos;s Exam <ArrowRight className="w-3.5 h-3.5" />
           </span>
         </Link>
 
         <Link
-          href="/trainee/communication"
+          href="/trainee/coach"
           className="group bg-gradient-to-br from-emerald-50/80 to-emerald-100/40 p-5 rounded-3xl border border-emerald-200/80 shadow-xs hover:shadow-md hover:border-emerald-400 transition-all flex flex-col justify-between"
         >
           <div className="space-y-2">
@@ -468,7 +453,7 @@ export default async function TraineeDashboardPage() {
         </Link>
 
         <Link
-          href="/trainee/certificates"
+          href="/trainee/certifications"
           className="group bg-gradient-to-br from-stone-50 to-stone-100/60 p-5 rounded-3xl border border-stone-200 shadow-xs hover:shadow-md hover:border-stone-400 transition-all flex flex-col justify-between"
         >
           <div className="space-y-2">
@@ -563,36 +548,18 @@ export default async function TraineeDashboardPage() {
           )}
         </div>
 
-        {/* AI Diagnostic (5 cols) */}
+        {/* Career Readiness Summary (5 cols) */}
         <div className="lg:col-span-5 bg-white rounded-3xl p-6 border border-border shadow-card space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-emerald-700" />
-              <h3 className="font-display font-bold text-base text-charcoal-800">
-                AI Diagnostic
-              </h3>
-            </div>
-            <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border ${
-              riskReport.riskLevel === "LOW" ? "bg-emerald-50 text-emerald-800 border-emerald-200" :
-              riskReport.riskLevel === "MODERATE" ? "bg-amber-50 text-amber-800 border-amber-200" :
-              "bg-red-50 text-red-800 border-red-200"
-            }`}>
-              {riskReport.riskLevel} RISK
-            </span>
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-emerald-700" />
+            <h3 className="font-display font-bold text-base text-charcoal-800">
+              Career Readiness
+            </h3>
           </div>
 
-          <p className="text-xs text-muted leading-relaxed">{riskReport.advisorySummary}</p>
-
-          <div className="space-y-1.5 pt-2 border-t border-border/50 text-[11px]">
-            {riskReport.primaryFactors.slice(0, 3).map((f, idx) => (
-              <div key={idx} className="flex items-center justify-between text-muted">
-                <span>{f.factor}</span>
-                <span className={f.impact === "POSITIVE" ? "text-emerald-700 font-semibold" : "text-amber-600 font-semibold"}>
-                  {f.impact === "POSITIVE" ? `+${f.weight} pts` : `${f.weight} pts`}
-                </span>
-              </div>
-            ))}
-          </div>
+          <p className="text-xs text-muted leading-relaxed">
+            Grounded in your verified skills, credentials, projects, and training progress.
+          </p>
 
           {/* Readiness breakdown if available */}
           {readiness?.breakdown?.skills !== null && readiness !== null && (

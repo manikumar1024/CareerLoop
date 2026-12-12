@@ -1,82 +1,49 @@
-import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { requireAuth, getAccessibleProviderIds, hasOrganizationAccess } from "@/lib/authz";
 
 export async function GET(
-  req: NextRequest,
-  { params }: { params: { id: string } }
+  _req: Request,
+  { params }: { params: Promise<{ id: string }> }
 ) {
-  try {
-    const user = await getCurrentUser();
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+  const { id } = await params;
+  const auth = await requireAuth({ requireApproved: false });
+  if (!auth.ok) return auth.response;
+  const { ctx } = auth;
 
-    const certificate = await prisma.certificate.findUnique({
-      where: { id: params.id },
-      include: {
-        student: {
-          select: { id: true, name: true, email: true },
-        },
-        reviewer: {
-          select: { id: true, name: true, email: true },
-        },
-      },
-    });
+  const credential = await prisma.credential.findUnique({
+    where: { id },
+    include: {
+      trainee: { select: { userId: true, user: { select: { name: true, email: true } } } },
+      history: { orderBy: { createdAt: "desc" } },
+    },
+  });
 
-    if (!certificate) {
-      return NextResponse.json({ error: "Certificate not found" }, { status: 404 });
-    }
-
-    // Only owner, provider, or admin can view
-    if (
-      certificate.studentId !== user.id &&
-      user.role !== "TRAINING_PROVIDER" &&
-      user.role !== "GOVERNMENT_ADMIN"
-    ) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-
-    return NextResponse.json({ success: true, data: certificate });
-  } catch (error: any) {
-    return NextResponse.json(
-      { error: "Internal Server Error", message: error.message },
-      { status: 500 }
-    );
+  if (!credential) {
+    return NextResponse.json({ error: "Credential not found" }, { status: 404 });
   }
-}
 
-export async function DELETE(
-  req: NextRequest,
-  { params }: { params: { id: string } }
-) {
-  try {
-    const user = await getCurrentUser();
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const certificate = await prisma.certificate.findUnique({
-      where: { id: params.id },
-    });
-
-    if (!certificate) {
-      return NextResponse.json({ error: "Certificate not found" }, { status: 404 });
-    }
-
-    if (certificate.studentId !== user.id && user.role !== "GOVERNMENT_ADMIN") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-
-    await prisma.certificate.delete({
-      where: { id: params.id },
-    });
-
-    return NextResponse.json({ success: true, message: "Certificate deleted" });
-  } catch (error: any) {
-    return NextResponse.json(
-      { error: "Failed to delete certificate", message: error.message },
-      { status: 500 }
+  const isOwner = credential.trainee.userId === ctx.userId;
+  const isSysAdmin = ctx.role === "SYSTEM_ADMIN";
+  const isAssignedProvider =
+    ctx.role === "TRAINING_PROVIDER" &&
+    credential.providerId !== null &&
+    hasOrganizationAccess(
+      ctx,
+      "TRAINING_PROVIDER",
+      credential.providerId,
+      ["OWNER", "ADMIN", "TRAINER", "REVIEWER", "STAFF"]
     );
+
+  if (!isOwner && !isSysAdmin && !isAssignedProvider) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+
+  return NextResponse.json({
+    success: true,
+    data: {
+      ...credential,
+      fileUrl: credential.fileStorageKey ? `/api/files/credentials/${credential.id}` : null,
+    },
+  });
 }

@@ -175,19 +175,17 @@ async function runTests() {
 
     // 12. Certification Verification Status Integrity
     console.log("\n[12] Testing Certification Verification Status...");
-    const certifications = await prisma.certification.findMany();
-    const validCertStatuses = [
-      "PENDING",
-      "VERIFIED",
-      "REVOKED",
-      "EXPIRED",
-      "UPLOADED",
+    const credentials = await prisma.credential.findMany();
+    const validCredentialStatuses = [
+      "DRAFT",
       "PENDING_VERIFICATION",
-      "PROVIDER_VERIFIED",
+      "VERIFIED",
       "REJECTED",
+      "EXPIRED",
+      "REVOKED",
     ];
-    const invalidCerts = certifications.filter((c) => !validCertStatuses.includes(c.verificationStatus));
-    assert(invalidCerts.length === 0, `All ${certifications.length} certification records have valid verification status values.`);
+    const invalidCredentials = credentials.filter((c) => !validCredentialStatuses.includes(c.status));
+    assert(invalidCredentials.length === 0, `All ${credentials.length} credential records have valid verification status values.`);
 
     console.log("\n==================================================");
     console.log(`📊 TEST RESULTS: ${passed} Passed, ${failed} Failed`);

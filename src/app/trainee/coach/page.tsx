@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import EmptyState from "@/components/EmptyState";
 import { Sparkles, MessageCircle, Target, ArrowRight, BookOpen, Briefcase, Award, AlertCircle } from "lucide-react";
-import { analyzeSkillGap, INDUSTRY_ROLE_TAXONOMY, evaluateEmployabilityRisk } from "@/lib/ai-service";
+import { analyzeSkillGap, INDUSTRY_ROLE_TAXONOMY } from "@/lib/ai-service";
 import { formatCurrency } from "@/lib/utils";
 
 export const revalidate = 0;
@@ -16,12 +16,11 @@ export default async function AICareerCoachPage() {
     where: { userId: user.id },
     include: {
       skills: { include: { skill: true } },
-      certifications: true,
+      credentials: true,
       enrollments: { include: { program: true, assessments: true } },
       employmentRecords: { include: { employer: true } },
       careerTarget: true,
       projects: true,
-      externalProfiles: true,
     },
   });
 
@@ -40,20 +39,6 @@ export default async function AICareerCoachPage() {
   const skillGapAnalysis = targetRole
     ? await analyzeSkillGap({ targetRole, traineeSkills })
     : null;
-
-  // Employability risk using real data only
-  const activeEnrollment = trainee.enrollments[0];
-  const assessment = activeEnrollment?.assessments[0];
-  const riskReport = evaluateEmployabilityRisk({
-    traineeId: trainee.traineeId,
-    attendancePercentage: activeEnrollment?.attendancePercentage ?? undefined,
-    assessmentScore: assessment?.scoreObtained ?? undefined,
-    skillsCount: trainee.skills.length,
-    isEmployed: trainee.employmentRecords.some(e => e.isCurrent),
-    hasCertifiedCredentials: trainee.certifications.some(
-      c => c.verificationStatus === "VERIFIED" || c.verificationStatus === "PROVIDER_VERIFIED"
-    ),
-  });
 
   // Build "next best action" from profile state
   const nextActions: { priority: number; action: string; reason: string; href: string }[] = [];
@@ -85,11 +70,11 @@ export default async function AICareerCoachPage() {
     });
   }
 
-  if (trainee.certifications.length === 0) {
+  if (trainee.credentials.length === 0) {
     nextActions.push({
       priority: 4,
-      action: "Complete a certification",
-      reason: "Verified credentials significantly improve your employability score and employer confidence.",
+      action: "Complete a credential",
+      reason: "Verified credentials significantly improve your employability and employer confidence.",
       href: "/trainee/training",
     });
   }
@@ -99,16 +84,6 @@ export default async function AICareerCoachPage() {
       priority: 5,
       action: "Add a project to your Career Identity",
       reason: "Portfolio projects provide practical evidence of your skills — stronger than self-declared skills alone.",
-      href: "/trainee/identity",
-    });
-  }
-
-  const githubProfile = trainee.externalProfiles.find(ep => ep.platform === "GITHUB");
-  if (!githubProfile?.isConnected) {
-    nextActions.push({
-      priority: 6,
-      action: "Connect your GitHub profile",
-      reason: "GitHub provides additional evidence for technical skills through your repositories and project activity.",
       href: "/trainee/identity",
     });
   }
@@ -177,10 +152,10 @@ export default async function AICareerCoachPage() {
             </p>
           </div>
           <div className="p-3 rounded-xl bg-sage-50 border border-sage-200 text-center">
-            <p className="font-display font-bold text-xl text-charcoal-800">{trainee.certifications.length}</p>
-            <p className="text-[11px] text-muted">Certifications</p>
+            <p className="font-display font-bold text-xl text-charcoal-800">{trainee.credentials.length}</p>
+            <p className="text-[11px] text-muted">Credentials</p>
             <p className="text-[10px] text-emerald-700 font-semibold">
-              {trainee.certifications.filter(c => c.verificationStatus === "VERIFIED" || c.verificationStatus === "PROVIDER_VERIFIED").length} verified
+              {trainee.credentials.filter(c => c.status === "VERIFIED").length} verified
             </p>
           </div>
           <div className="p-3 rounded-xl bg-sage-50 border border-sage-200 text-center">
@@ -193,36 +168,6 @@ export default async function AICareerCoachPage() {
             <p className="text-[11px] text-muted">Training</p>
             <p className="text-[10px] text-muted">Programs</p>
           </div>
-        </div>
-
-        {/* Employability Risk Summary */}
-        <div className="p-4 rounded-2xl border border-border space-y-2">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-charcoal-800">AI Readiness Assessment</p>
-            <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border ${
-              riskReport.riskLevel === "LOW" ? "bg-emerald-50 text-emerald-800 border-emerald-200" :
-              riskReport.riskLevel === "MODERATE" ? "bg-amber-50 text-amber-800 border-amber-200" :
-              "bg-red-50 text-red-800 border-red-200"
-            }`}>
-              {riskReport.riskLevel} RISK · {riskReport.employabilityScore}/100
-            </span>
-          </div>
-          <p className="text-xs text-muted">{riskReport.advisorySummary}</p>
-          {riskReport.primaryFactors.length > 0 && (
-            <div className="space-y-1 pt-2 border-t border-border/40">
-              {riskReport.primaryFactors.map((f, i) => (
-                <div key={i} className="flex items-center justify-between text-[11px]">
-                  <span className="text-muted">{f.factor}</span>
-                  <span className={f.impact === "POSITIVE" ? "text-emerald-700 font-semibold" : "text-amber-600 font-semibold"}>
-                    {f.impact === "POSITIVE" ? `+${f.weight} pts` : `${f.weight} pts`}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-          {riskReport.primaryFactors.length === 0 && (
-            <p className="text-[11px] text-muted italic">Add skills, complete assessments, and get certified to build your readiness score.</p>
-          )}
         </div>
       </div>
 

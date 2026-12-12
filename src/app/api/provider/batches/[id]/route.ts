@@ -6,8 +6,9 @@ export const dynamic = "force-dynamic";
 
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params;
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -29,7 +30,7 @@ export async function PATCH(
 
     // Verify batch ownership
     const batch = await prisma.batch.findUnique({
-      where: { id: params.id },
+      where: { id },
       include: { program: true },
     });
 
@@ -44,7 +45,7 @@ export async function PATCH(
     const { name, startDate, endDate, maxCapacity, status } = body;
 
     const updated = await prisma.batch.update({
-      where: { id: params.id },
+      where: { id },
       data: {
         ...(name ? { name: name.trim() } : {}),
         ...(startDate ? { startDate: new Date(startDate) } : {}),
@@ -74,8 +75,9 @@ export async function PATCH(
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await params;
   try {
     const user = await getCurrentUser();
     if (!user) {
@@ -96,7 +98,7 @@ export async function DELETE(
     }
 
     const batch = await prisma.batch.findUnique({
-      where: { id: params.id },
+      where: { id },
       include: { program: true },
     });
 
@@ -108,7 +110,7 @@ export async function DELETE(
     }
 
     await prisma.batch.delete({
-      where: { id: params.id },
+      where: { id },
     });
 
     return NextResponse.json({

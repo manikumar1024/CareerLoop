@@ -25,7 +25,7 @@ export default async function AdminCoursesPage() {
           },
         },
       },
-      certifications: true,
+      credentials: true,
     },
   });
 
@@ -56,7 +56,7 @@ export default async function AdminCoursesPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {programs.map((prog) => {
               const totalEnrolled = prog.enrollments.length;
-              const totalCertified = prog.certifications.length;
+              const totalCertified = prog.credentials.length;
               const placed = prog.enrollments.filter(
                 (e) =>
                   e.trainee.employmentRecords.length > 0 ||

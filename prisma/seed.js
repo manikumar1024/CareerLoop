@@ -4,13 +4,18 @@ const bcrypt = require("bcryptjs");
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log("🌱 Seeding realistic longitudinal outcome dataset for CareerLoop AI...");
+  if (process.env.NODE_ENV === "production" && process.env.ALLOW_PROD_SEED !== "true") {
+    throw new Error("Refusing to run demo seed in production without ALLOW_PROD_SEED=true.");
+  }
+
+  console.log("Seeding longitudinal outcome dataset for CareerLoop...");
 
   // Clear existing records to ensure clean state
   await prisma.auditLog.deleteMany();
   await prisma.consentRecord.deleteMany();
-  await prisma.policyRecommendation.deleteMany();
-  await prisma.aIInsight.deleteMany();
+  await prisma.intervention.deleteMany();
+  await prisma.notification.deleteMany();
+  await prisma.jobQueue.deleteMany();
   await prisma.nonPlacementRecord.deleteMany();
   await prisma.followUp.deleteMany();
   await prisma.apprenticeshipRecord.deleteMany();
@@ -18,7 +23,8 @@ async function main() {
   await prisma.employmentRecord.deleteMany();
   await prisma.traineeSkill.deleteMany();
   await prisma.skill.deleteMany();
-  await prisma.certification.deleteMany();
+  await prisma.credentialVerificationHistory.deleteMany();
+  await prisma.credential.deleteMany();
   await prisma.assessment.deleteMany();
   await prisma.enrollment.deleteMany();
   await prisma.batch.deleteMany();
@@ -58,14 +64,29 @@ async function main() {
     skillRecords[s.name] = created.id;
   }
 
-  // 2. Create Government Admin User
+  // 2. Create Government Admin & System Admin Users
   const adminUser = await prisma.user.create({
     data: {
       email: "admin@careerloop.gov.in",
       name: "Dr. Rajeshwar Sharma",
       passwordHash: defaultPassword,
       role: "GOVERNMENT_ADMIN",
+      status: "ACTIVE",
       adminApproved: true,
+      emailVerified: new Date(),
+      consentGiven: true,
+    },
+  });
+
+  await prisma.user.create({
+    data: {
+      email: "sysadmin@careerloop.gov.in",
+      name: "Platform System Administrator",
+      passwordHash: defaultPassword,
+      role: "SYSTEM_ADMIN",
+      status: "ACTIVE",
+      adminApproved: true,
+      emailVerified: new Date(),
       consentGiven: true,
     },
   });
@@ -432,15 +453,19 @@ async function main() {
       },
     });
 
-    // Certification
+    // Credential
     if (t.score >= 60) {
-      await prisma.certification.create({
+      await prisma.credential.create({
         data: {
           traineeId: traineeProfile.id,
           programId: t.program.id,
+          providerId: t.program.providerId,
+          title: t.program.title,
+          courseName: t.program.title,
           certificateNumber: `NSDC-${t.program.code}-${counter}`,
           issuingAuthority: "National Skill Development Board",
-          verificationStatus: "VERIFIED",
+          isExternalIssuer: false,
+          status: "VERIFIED",
           verifiedAt: new Date(),
         },
       });
@@ -594,31 +619,7 @@ async function main() {
     }
   }
 
-  // 7. Policy Recommendations
-  await prisma.policyRecommendation.createMany({
-    data: [
-      {
-        district: "Varanasi",
-        sector: "Manufacturing",
-        priority: "HIGH",
-        issueSummary: "Practical skill gap in CNC multi-axis machining reported by 32% of non-placed graduates.",
-        recommendedAction: "Upgrade Varanasi Technical Training Academy equipment with 4-axis simulator units and establish apprentice quota with local industrial forge units.",
-        dataEvidence: "Follow-up milestone 90-day reports show 28% non-placement attributed to lack of advanced machine tooling exposure.",
-        status: "OPEN",
-      },
-      {
-        district: "Pune",
-        sector: "Information Technology",
-        priority: "MEDIUM",
-        issueSummary: "High 6-month wage progression (+25%) for certified Full Stack developers.",
-        recommendedAction: "Scale intake capacity for Full Stack Web Development Certificate in Pune district by 40% for the next fiscal year.",
-        dataEvidence: "Verified employer data records 100% 180-day retention and average salary increase from ₹27,000 to ₹33,500.",
-        status: "OPEN",
-      },
-    ],
-  });
-
-  console.log("✅ Seeding complete! Database is populated with realistic longitudinal records.");
+  console.log("✅ Seeding complete! Database is populated with longitudinal records.");
 }
 
 main()

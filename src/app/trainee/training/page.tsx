@@ -33,7 +33,7 @@ export default async function TraineeTrainingPage() {
         },
         orderBy: { enrollmentDate: "desc" },
       },
-      certifications: {
+      credentials: {
         include: { program: true },
         orderBy: { issueDate: "desc" },
       },
@@ -70,7 +70,7 @@ export default async function TraineeTrainingPage() {
             assessments: true,
           },
         },
-        certifications: {
+        credentials: {
           include: { program: true },
         },
       },
@@ -145,7 +145,7 @@ export default async function TraineeTrainingPage() {
     <TraineeTrainingClient
       initialEnrolled={trainee.enrollments as any}
       availablePrograms={formattedAvailable as any}
-      certifications={trainee.certifications}
+      certifications={trainee.credentials}
     />
   );
 }

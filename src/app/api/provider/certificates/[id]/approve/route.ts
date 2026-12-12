@@ -1,69 +1,62 @@
-import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { NextResponse } from "next/server";
+import { z } from "zod";
 import prisma from "@/lib/prisma";
-import { logAuditAction } from "@/lib/audit";
+import { requireAuth, hasOrganizationAccess } from "@/lib/authz";
+import { transitionCredentialStatus } from "@/services/credential.service";
+
+const approveSchema = z.object({
+  notes: z.string().trim().max(500).optional(),
+});
 
 export async function POST(
-  req: NextRequest,
-  { params }: { params: { id: string } }
+  req: Request,
+  { params }: { params: Promise<{ id: string }> }
 ) {
-  try {
-    const user = await getCurrentUser();
-    if (!user || (user.role !== "TRAINING_PROVIDER" && user.role !== "GOVERNMENT_ADMIN")) {
-      return NextResponse.json({ error: "Unauthorized: Training Provider or Admin access required." }, { status: 401 });
-    }
+  const { id } = await params;
+  const auth = await requireAuth({ roles: ["TRAINING_PROVIDER"], requireApproved: true });
+  if (!auth.ok) return auth.response;
+  const { ctx } = auth;
 
-    const body = await req.json().catch(() => ({}));
-    const { comments } = body;
+  const credential = await prisma.credential.findUnique({
+    where: { id },
+    select: { id: true, providerId: true },
+  });
 
-    const certificate = await prisma.certificate.update({
-      where: { id: params.id },
-      data: {
-        status: "APPROVED",
-        reviewerId: user.id,
-        reviewedAt: new Date(),
-        reviewerComments: comments || "Verified and authenticated by Training Provider.",
-      },
-      include: {
-        student: { select: { id: true, name: true, email: true } },
-      },
-    });
+  if (!credential) {
+    return NextResponse.json({ error: "Credential not found" }, { status: 404 });
+  }
 
-    // If matching external certification exists, update it too
-    if (certificate.certificateExternalId) {
-      await prisma.certification.updateMany({
-        where: { certificateNumber: certificate.certificateExternalId },
-        data: {
-          verificationStatus: "PROVIDER_VERIFIED",
-          verifiedAt: new Date(),
-          verificationNotes: comments || "Verified and authenticated by Training Provider.",
-        },
-      }).catch((e) => console.error("Certification status sync error:", e));
-    }
-
-    await logAuditAction({
-      userId: user.id,
-      role: user.role,
-      action: "VERIFIED_CERTIFICATE",
-      targetEntity: "Certificate",
-      targetEntityId: certificate.id,
-      metadata: {
-        studentId: certificate.studentId,
-        certificateName: certificate.certificateName,
-        status: "APPROVED",
-      },
-    });
-
-    return NextResponse.json({
-      success: true,
-      message: "Certificate verified and approved successfully.",
-      data: certificate,
-    });
-  } catch (error: any) {
-    console.error("Error approving certificate:", error);
+  if (
+    !credential.providerId ||
+    !hasOrganizationAccess(ctx, "TRAINING_PROVIDER", credential.providerId, [
+      "OWNER",
+      "ADMIN",
+      "REVIEWER",
+      "TRAINER",
+    ])
+  ) {
     return NextResponse.json(
-      { error: "Failed to approve certificate", message: error.message },
-      { status: 500 }
+      { error: "Forbidden: credential belongs to another organization" },
+      { status: 403 }
+    );
+  }
+
+  try {
+    const body = await req.json().catch(() => ({}));
+    const parsed = approveSchema.safeParse(body);
+    const updated = await transitionCredentialStatus({
+      credentialId: credential.id,
+      toStatus: "VERIFIED",
+      actorUserId: ctx.userId,
+      actorRole: ctx.role,
+      notes: parsed.success ? parsed.data.notes : undefined,
+    });
+
+    return NextResponse.json({ success: true, data: updated });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Approval failed" },
+      { status: 400 }
     );
   }
 }

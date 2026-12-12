@@ -41,8 +41,8 @@ export default function Footer() {
         <div className="space-y-2">
           <h4 className="text-xs font-semibold uppercase tracking-wider text-charcoal-800">Intelligence</h4>
           <ul className="space-y-1.5 text-xs text-muted">
-            <li><Link href="/architecture" className="hover:text-emerald-800 transition">Interactive Architecture</Link></li>
-            <li><Link href="/how-it-works" className="hover:text-emerald-800 transition">Longitudinal Tracking Engine</Link></li>
+            <li><Link href="/privacy" className="hover:text-emerald-800 transition">Data Consent & Trust Policy</Link></li>
+            <li><Link href="/trainee/outcomes" className="hover:text-emerald-800 transition">Longitudinal Tracking Engine</Link></li>
             <li><Link href="/privacy" className="hover:text-emerald-800 transition">Data Consent & Trust Policy</Link></li>
             <li><Link href="/signin" className="hover:text-emerald-800 transition">Unified Role Authentication</Link></li>
           </ul>
@@ -68,8 +68,7 @@ export default function Footer() {
         <p>© {new Date().getFullYear()} CareerLoop AI. Designed for National Skill Outcome Intelligence.</p>
         <div className="flex items-center gap-6">
           <Link href="/privacy" className="hover:text-emerald-800 transition">Privacy & Audit</Link>
-          <Link href="/architecture" className="hover:text-emerald-800 transition">Architecture Flow</Link>
-          <Link href="/how-it-works" className="hover:text-emerald-800 transition">Methodology</Link>
+          <Link href="/privacy" className="hover:text-emerald-800 transition">Privacy & Audit</Link>
         </div>
       </div>
     </footer>

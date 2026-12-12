@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
   const role = profile?.careerTarget?.targetRole || "Software Developer";
 
   // Check if today's exam already exists for this role
-  let exam = await prisma.dailyExam.findUnique({
+  const exam = await prisma.dailyExam.findUnique({
     where: { role_date: { role, date: today } },
     include: { questions: { orderBy: { orderIndex: "asc" } } },
   });
@@ -91,7 +91,7 @@ export async function GET(req: NextRequest) {
   // Calculate streak
   let streak = 0;
   const sortedDates = Array.from(new Set(allAttempts.map(a => a.exam.date))).sort().reverse();
-  let expectedDate = new Date();
+  const expectedDate = new Date();
   for (const dateStr of sortedDates) {
     const d = new Date(dateStr);
     const exp = expectedDate.toISOString().split("T")[0];

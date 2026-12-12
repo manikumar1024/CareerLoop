@@ -9,3 +9,10 @@ out/
 *.log
 prisma/dev.db
 public/uploads/
+
+# Test/build artifacts and local tools
+.test-dist/
+storage/
+tsconfig.tsbuildinfo
+.sf/
+GOOGLE_CLIENT_ID*.txt

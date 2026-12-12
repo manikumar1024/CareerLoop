@@ -45,7 +45,7 @@ export default async function EmployerCandidatesPage() {
     include: {
       user: { select: { name: true, email: true } },
       skills: { include: { skill: true } },
-      certifications: true,
+      credentials: true,
       enrollments: { include: { program: true } },
       careerTarget: true,
     },
@@ -54,7 +54,7 @@ export default async function EmployerCandidatesPage() {
   });
 
   // Group by verification status
-  const certifiedCandidates = candidates.filter(c => c.certifications.length > 0);
+  const certifiedCandidates = candidates.filter(c => c.credentials.length > 0);
   const verifiedSkillCandidates = candidates.filter(
     c => c.skills.some(s => s.verifiedByAssessment || s.verifiedByEmployer)
   );
@@ -93,8 +93,8 @@ export default async function EmployerCandidatesPage() {
             const verifiedSkillCount = candidate.skills.filter(
               s => s.verifiedByAssessment || s.verifiedByEmployer
             ).length;
-            const verifiedCertCount = candidate.certifications.filter(
-              c => c.verificationStatus === "VERIFIED" || c.verificationStatus === "PROVIDER_VERIFIED"
+            const verifiedCertCount = candidate.credentials.filter(
+              c => c.status === "VERIFIED" || c.status === "PROVIDER_VERIFIED"
             ).length;
 
             let fitResult = null;

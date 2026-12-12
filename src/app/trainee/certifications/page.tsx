@@ -12,7 +12,7 @@ export default async function CertificationWalletPage() {
   let trainee = await prisma.traineeProfile.findUnique({
     where: { userId: user.id },
     include: {
-      certifications: {
+      credentials: {
         include: {
           program: {
             include: {
@@ -35,7 +35,7 @@ export default async function CertificationWalletPage() {
         state: "National",
       },
       include: {
-        certifications: {
+        credentials: {
           include: {
             program: {
               include: {
@@ -66,7 +66,17 @@ export default async function CertificationWalletPage() {
 
   return (
     <CertificationWalletClient
-      initialCertifications={trainee.certifications}
+      initialCertifications={trainee.credentials.map((c) => ({
+        ...c,
+        credentialUrl: c.fileStorageKey ? `/api/files/credentials/${c.id}` : null,
+        verificationStatus: c.status,
+        program: c.program ?? {
+          id: "external",
+          title: c.title,
+          code: "EXTERNAL",
+          provider: null,
+        },
+      }))}
       providers={providers}
     />
   );

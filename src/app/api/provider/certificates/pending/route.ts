@@ -1,52 +1,44 @@
-import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { requireAuth, getAccessibleProviderIds } from "@/lib/authz";
 
-export async function GET(req: NextRequest) {
-  try {
-    const user = await getCurrentUser();
-    if (!user || (user.role !== "TRAINING_PROVIDER" && user.role !== "GOVERNMENT_ADMIN")) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+export const dynamic = "force-dynamic";
 
-    const { searchParams } = new URL(req.url);
-    const status = searchParams.get("status");
+export async function GET() {
+  const auth = await requireAuth({ roles: ["TRAINING_PROVIDER"], requireApproved: true });
+  if (!auth.ok) return auth.response;
+  const { ctx } = auth;
 
-    const whereClause: any = {};
-    if (status && ["PENDING", "APPROVED", "REJECTED", "RESUBMIT"].includes(status)) {
-      whereClause.status = status;
-    }
+  const providerIds = getAccessibleProviderIds(ctx);
+  if (providerIds.length === 0) {
+    return NextResponse.json({ error: "Provider organization not found" }, { status: 404 });
+  }
 
-    const certificates = await prisma.certificate.findMany({
-      where: whereClause,
-      include: {
-        student: {
-          select: { id: true, name: true, email: true },
-        },
-        reviewer: {
-          select: { id: true, name: true, email: true },
+  const credentials = await prisma.credential.findMany({
+    where: {
+      providerId: { in: providerIds },
+      status: { in: ["PENDING_VERIFICATION", "VERIFIED", "REJECTED"] },
+    },
+    include: {
+      trainee: {
+        select: {
+          id: true,
+          traineeId: true,
+          district: true,
+          user: { select: { name: true, email: true } },
         },
       },
-      orderBy: { uploadedAt: "desc" },
-    });
+      program: { select: { id: true, title: true, code: true } },
+    },
+    orderBy: [{ status: "asc" }, { submittedAt: "desc" }, { createdAt: "desc" }],
+    take: 100,
+  });
 
-    const counts = {
-      total: await prisma.certificate.count(),
-      pending: await prisma.certificate.count({ where: { status: "PENDING" } }),
-      approved: await prisma.certificate.count({ where: { status: "APPROVED" } }),
-      rejected: await prisma.certificate.count({ where: { status: "REJECTED" } }),
-    };
-
-    return NextResponse.json({
-      success: true,
-      data: certificates,
-      counts,
-    });
-  } catch (error: any) {
-    console.error("Error fetching pending certificates:", error);
-    return NextResponse.json(
-      { error: "Internal Server Error", message: error.message },
-      { status: 500 }
-    );
-  }
+  return NextResponse.json({
+    success: true,
+    data: credentials.map((c) => ({
+      ...c,
+      fileUrl: c.fileStorageKey ? `/api/files/credentials/${c.id}` : null,
+    })),
+  });
 }

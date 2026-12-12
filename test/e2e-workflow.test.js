@@ -183,82 +183,83 @@ async function runE2EWorkflowTests() {
     // -----------------------------------------------------------------
     console.log("\n[TEST 6] Certificate Submission Workflow...");
     const certNumber = `CERT-${timestamp}`;
-    const cert = await prisma.certificate.create({
+    const cert = await prisma.credential.create({
       data: {
-        studentId: studentUser.id,
-        certificateName: "AWS Certified Developer Associate",
+        traineeId: studentUser.traineeProfile.id,
+        providerId: providerUser.providerProfile.id,
+        title: "AWS Certified Developer Associate",
         courseName: "Cloud Computing",
-        issuingOrganization: "Amazon Web Services",
-        certificateExternalId: certNumber,
+        issuingAuthority: "Amazon Web Services",
+        externalCredentialId: certNumber,
+        certificateNumber: certNumber,
         issueDate: new Date("2026-08-15"),
-        fileUrl: "/uploads/certificates/sample.pdf",
-        fileName: "aws_cert.pdf",
-        status: "PENDING",
+        status: "PENDING_VERIFICATION",
       },
     });
-    assert(cert.status === "PENDING", "Certificate created with status = 'PENDING'.");
-    assert(cert.studentId === studentUser.id, "Certificate linked to student user.");
+    assert(cert.status === "PENDING_VERIFICATION", "Credential created with status = 'PENDING_VERIFICATION'.");
+    assert(cert.traineeId === studentUser.traineeProfile.id, "Credential linked to trainee profile.");
 
     // -----------------------------------------------------------------
     // STEP 7: Provider Queue & Approval
     // -----------------------------------------------------------------
     console.log("\n[TEST 7] Provider Verification Queue & Approval...");
-    const pendingInQueue = await prisma.certificate.findMany({
-      where: { status: "PENDING" },
-      include: { student: true },
+    const pendingInQueue = await prisma.credential.findMany({
+      where: { status: "PENDING_VERIFICATION" },
+      include: { trainee: { include: { user: true } } },
     });
     const foundInQueue = pendingInQueue.find((c) => c.id === cert.id);
     assert(foundInQueue !== undefined, "Submitted certificate appears in Provider Verification Queue.");
 
     // Provider Approves
-    const approvedCert = await prisma.certificate.update({
+    const approvedCert = await prisma.credential.update({
       where: { id: cert.id },
       data: {
-        status: "APPROVED",
+        status: "VERIFIED",
         reviewerId: providerUser.id,
-        reviewedAt: new Date(),
-        reviewerComments: "Authenticated against AWS badge registry.",
+        verifiedAt: new Date(),
+        verificationNotes: "Authenticated against AWS badge registry.",
       },
     });
-    assert(approvedCert.status === "APPROVED", "Certificate status updated to 'APPROVED' in database.");
+    assert(approvedCert.status === "VERIFIED", "Credential status updated to 'VERIFIED' in database.");
     assert(approvedCert.reviewerId === providerUser.id, "Reviewer ID recorded as Training Provider user.");
 
     // Student Views Updated Status
-    const studentCerts = await prisma.certificate.findMany({
-      where: { studentId: studentUser.id },
+    const studentCerts = await prisma.credential.findMany({
+      where: { traineeId: studentUser.traineeProfile.id },
     });
     const verifiedCert = studentCerts.find((c) => c.id === cert.id);
-    assert(verifiedCert.status === "APPROVED", "Student immediately sees updated 'APPROVED' status from database.");
+    assert(verifiedCert.status === "VERIFIED", "Trainee immediately sees updated 'VERIFIED' status from database.");
 
     // -----------------------------------------------------------------
     // STEP 8: Certificate Rejection with Reason
     // -----------------------------------------------------------------
     console.log("\n[TEST 8] Certificate Rejection Workflow...");
-    const cert2 = await prisma.certificate.create({
+    const cert2 = await prisma.credential.create({
       data: {
-        studentId: studentUser.id,
-        certificateName: "Python for Data Science",
+        traineeId: studentUser.traineeProfile.id,
+        providerId: providerUser.providerProfile.id,
+        title: "Python for Data Science",
         courseName: "Data Science",
-        issuingOrganization: "Online Academy",
+        issuingAuthority: "Online Academy",
+        certificateNumber: `CERT-REJECT-${timestamp}`,
         issueDate: new Date("2026-07-10"),
-        status: "PENDING",
+        status: "PENDING_VERIFICATION",
       },
     });
 
-    const rejectedCert = await prisma.certificate.update({
+    const rejectedCert = await prisma.credential.update({
       where: { id: cert2.id },
       data: {
         status: "REJECTED",
         reviewerId: providerUser.id,
-        reviewedAt: new Date(),
-        reviewerComments: "Certificate ID cannot be verified with the issuing authority.",
+        rejectionReason: "Certificate ID cannot be verified with the issuing authority.",
       },
     });
     assert(rejectedCert.status === "REJECTED", "Certificate status updated to 'REJECTED'.");
-    assert(rejectedCert.reviewerComments !== null, "Rejection reason saved in database.");
+    assert(rejectedCert.rejectionReason !== null, "Rejection reason saved in database.");
 
     // Cleanup test records
-    await prisma.certificate.deleteMany({ where: { studentId: studentUser.id } });
+    await prisma.credential.deleteMany({ where: { traineeId: studentUser.traineeProfile.id } });
     await prisma.enrollment.deleteMany({ where: { traineeId: studentUser.traineeProfile.id } });
     await prisma.batch.deleteMany({ where: { programId: program.id } });
     await prisma.trainingProgram.deleteMany({ where: { providerId: providerUser.providerProfile.id } });

@@ -1,85 +1,40 @@
-import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { requireAuth } from "@/lib/authz";
 
-export async function GET(req: NextRequest) {
-  try {
-    const user = await getCurrentUser();
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+export const dynamic = "force-dynamic";
 
-    const certificates = await prisma.certificate.findMany({
-      where: { studentId: user.id },
-      include: {
-        reviewer: {
-          select: { name: true, email: true },
-        },
-      },
-      orderBy: { uploadedAt: "desc" },
-    });
+export async function GET() {
+  const auth = await requireAuth({ roles: ["TRAINEE"], requireApproved: false });
+  if (!auth.ok) return auth.response;
+  const { ctx } = auth;
 
-    return NextResponse.json({ success: true, data: certificates });
-  } catch (error: any) {
-    console.error("Error fetching certificates:", error);
-    return NextResponse.json(
-      { error: "Internal Server Error", message: error.message },
-      { status: 500 }
-    );
+  if (!ctx.traineeProfileId) {
+    return NextResponse.json({ error: "Trainee profile not found" }, { status: 404 });
   }
+
+  const credentials = await prisma.credential.findMany({
+    where: { traineeId: ctx.traineeProfileId },
+    include: {
+      reviewer: { select: { name: true, email: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  return NextResponse.json({
+    success: true,
+    data: credentials.map((c) => ({
+      ...c,
+      fileUrl: c.fileStorageKey ? `/api/files/credentials/${c.id}` : null,
+    })),
+  });
 }
 
-export async function POST(req: NextRequest) {
-  try {
-    const user = await getCurrentUser();
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const body = await req.json();
-    const {
-      title,
-      courseName,
-      issuingOrg,
-      issueDate,
-      expiryDate,
-      credentialId,
-      fileUrl,
-      fileName,
-      fileSize,
-      description,
-    } = body;
-
-    if (!title || !issuingOrg) {
-      return NextResponse.json(
-        { error: "Certificate Title and Issuing Organization are required" },
-        { status: 400 }
-      );
-    }
-
-    const certificate = await prisma.certificate.create({
-      data: {
-        studentId: user.id,
-        certificateName: title,
-        courseName: courseName || title,
-        issuingOrganization: issuingOrg,
-        certificateExternalId: credentialId || null,
-        issueDate: issueDate ? new Date(issueDate) : new Date(),
-        expiryDate: expiryDate ? new Date(expiryDate) : null,
-        fileUrl: fileUrl || null,
-        fileName: fileName || null,
-        fileSize: fileSize ? Number(fileSize) : null,
-        description: description || null,
-        status: "PENDING",
-      },
-    });
-
-    return NextResponse.json({ success: true, data: certificate });
-  } catch (error: any) {
-    console.error("Error creating certificate submission:", error);
-    return NextResponse.json(
-      { error: "Failed to submit certificate", message: error.message },
-      { status: 500 }
-    );
-  }
+export async function POST() {
+  return NextResponse.json(
+    {
+      error: "Deprecated endpoint. Use /api/trainee/certifications to submit credentials.",
+    },
+    { status: 410 }
+  );
 }

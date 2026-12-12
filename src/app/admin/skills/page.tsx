@@ -76,8 +76,8 @@ export default async function AdminSkillsPage() {
               </div>
 
               <div className="pt-3 border-t border-border/50 text-[11px] text-muted flex items-center justify-between">
-                <span>Industry Benchmark Wage</span>
-                <span className="font-bold text-emerald-800">₹{data.avgSalary.toLocaleString()} / mo</span>
+                <span>Core Competencies</span>
+                <span className="font-bold text-emerald-800">{data.core.length} required</span>
               </div>
             </div>
           ))}

@@ -1,13 +1,13 @@
-name: CareerLoop AI CI
+name: CareerLoop CI
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: ["main", "master"]
   pull_request:
-    branches: [ "main", "master" ]
+    branches: ["main", "master"]
 
 jobs:
-  build-and-test:
+  verify:
     runs-on: ubuntu-latest
 
     steps:
@@ -18,26 +18,34 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: 'npm'
+          cache: "npm"
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Generate Prisma Client & Push Local DB
+      - name: Validate Prisma Schema & Generate Client
         run: |
+          npx prisma validate
           npx prisma generate
-          npx prisma db push --skip-generate
         env:
-          DATABASE_URL: "file:./dev.db"
+          DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/careerloop?schema=public"
 
-      - name: Run Automated Test Suite
+      - name: Type Check
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Run Unit & Domain Regression Tests
         run: npm test
         env:
-          DATABASE_URL: "file:./dev.db"
+          DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/careerloop?schema=public"
+          NEXTAUTH_SECRET: "ci-test-secret-with-at-least-32-characters"
 
       - name: Build Next.js Application
         run: npm run build
         env:
-          DATABASE_URL: "file:./dev.db"
-          NEXTAUTH_SECRET: "ci-secret-for-static-analysis"
+          NEXT_PHASE: "phase-production-build"
+          DATABASE_URL: "postgresql://postgres:postgres@localhost:5432/careerloop?schema=public"
+          NEXTAUTH_SECRET: "ci-test-secret-with-at-least-32-characters"
           NEXTAUTH_URL: "http://localhost:3000"

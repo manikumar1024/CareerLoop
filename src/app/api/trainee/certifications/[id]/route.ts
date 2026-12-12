@@ -1,110 +1,86 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { z } from "zod";
 import prisma from "@/lib/prisma";
-import fs from "fs/promises";
-import path from "path";
+import { requireAuth } from "@/lib/authz";
+import { deletePrivateFile } from "@/lib/storage";
+import { transitionCredentialStatus } from "@/services/credential.service";
 
-export const dynamic = "force-dynamic";
-
-export async function DELETE(
-  req: Request,
-  { params }: { params: { id: string } }
-) {
-  try {
-    const user = await getCurrentUser();
-    if (!user || user.role !== "TRAINEE") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const trainee = await prisma.traineeProfile.findUnique({
-      where: { userId: user.id },
-    });
-
-    if (!trainee) {
-      return NextResponse.json({ error: "Trainee profile not found" }, { status: 404 });
-    }
-
-    const cert = await prisma.certification.findUnique({
-      where: { id: params.id },
-    });
-
-    if (!cert || cert.traineeId !== trainee.id) {
-      return NextResponse.json({ error: "Certificate not found or unauthorized" }, { status: 404 });
-    }
-
-    // Try removing local file if exists
-    if (cert.credentialUrl && cert.credentialUrl.startsWith("/uploads/certificates/")) {
-      try {
-        const filePath = path.join(process.cwd(), "public", cert.credentialUrl);
-        await fs.unlink(filePath);
-      } catch (e) {
-        // File may already be removed or not found
-      }
-    }
-
-    await prisma.certification.delete({
-      where: { id: params.id },
-    });
-
-    return NextResponse.json({ success: true, deletedId: params.id });
-  } catch (error: any) {
-    console.error("DELETE /api/trainee/certifications/[id] error:", error);
-    return NextResponse.json({ error: error.message || "Failed to delete certificate" }, { status: 500 });
-  }
-}
+const patchSchema = z.object({
+  action: z.enum(["SUBMIT", "RESUBMIT"]),
+  notes: z.string().trim().max(500).optional(),
+});
 
 export async function PATCH(
   req: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
-  try {
-    const user = await getCurrentUser();
-    if (!user || user.role !== "TRAINEE") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+  const { id } = await params;
+  const auth = await requireAuth({ roles: ["TRAINEE"], requireApproved: false });
+  if (!auth.ok) return auth.response;
+  const { ctx } = auth;
 
-    const trainee = await prisma.traineeProfile.findUnique({
-      where: { userId: user.id },
-    });
+  const existing = await prisma.credential.findUnique({
+    where: { id },
+    select: { id: true, traineeId: true },
+  });
 
-    if (!trainee) {
-      return NextResponse.json({ error: "Trainee profile not found" }, { status: 404 });
-    }
-
-    const cert = await prisma.certification.findUnique({
-      where: { id: params.id },
-    });
-
-    if (!cert || cert.traineeId !== trainee.id) {
-      return NextResponse.json({ error: "Certificate not found or unauthorized" }, { status: 404 });
-    }
-
-    const body = await req.json();
-    const { action } = body;
-
-    let updatedCert;
-    if (action === "SUBMIT_FOR_VERIFICATION") {
-      updatedCert = await prisma.certification.update({
-        where: { id: params.id },
-        data: {
-          verificationStatus: "PENDING_VERIFICATION",
-          verificationNotes: "Submitted for training provider verification.",
-        },
-        include: {
-          program: {
-            include: {
-              provider: true,
-            },
-          },
-        },
-      });
-    } else {
-      return NextResponse.json({ error: "Invalid action" }, { status: 400 });
-    }
-
-    return NextResponse.json({ success: true, certification: updatedCert });
-  } catch (error: any) {
-    console.error("PATCH /api/trainee/certifications/[id] error:", error);
-    return NextResponse.json({ error: error.message || "Failed to update certificate" }, { status: 500 });
+  if (!existing || existing.traineeId !== ctx.traineeProfileId) {
+    return NextResponse.json({ error: "Credential not found" }, { status: 404 });
   }
+
+  try {
+    const body = await req.json();
+    const parsed = patchSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    }
+
+    const updated = await transitionCredentialStatus({
+      credentialId: existing.id,
+      toStatus: "PENDING_VERIFICATION",
+      actorUserId: ctx.userId,
+      actorRole: ctx.role,
+      notes: parsed.data.notes || "Submitted for verification by trainee",
+    });
+
+    return NextResponse.json({ success: true, credential: updated });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Transition failed" },
+      { status: 400 }
+    );
+  }
+}
+
+export async function DELETE(
+  _req: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  const auth = await requireAuth({ roles: ["TRAINEE"], requireApproved: false });
+  if (!auth.ok) return auth.response;
+  const { ctx } = auth;
+
+  const existing = await prisma.credential.findUnique({
+    where: { id },
+    select: { id: true, traineeId: true, status: true, fileStorageKey: true },
+  });
+
+  if (!existing || existing.traineeId !== ctx.traineeProfileId) {
+    return NextResponse.json({ error: "Credential not found" }, { status: 404 });
+  }
+
+  if (existing.status === "VERIFIED") {
+    return NextResponse.json(
+      { error: "Verified credentials cannot be deleted." },
+      { status: 403 }
+    );
+  }
+
+  await prisma.credential.delete({ where: { id: existing.id } });
+  if (existing.fileStorageKey) {
+    await deletePrivateFile(existing.fileStorageKey);
+  }
+
+  return NextResponse.json({ success: true });
 }

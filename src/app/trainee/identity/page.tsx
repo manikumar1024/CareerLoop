@@ -24,11 +24,10 @@ export default async function CareerIdentityPage() {
     include: {
       skills: { include: { skill: true } },
       skillEvidence: { include: { skill: true } },
-      certifications: { include: { program: true } },
+      credentials: { include: { program: true } },
       enrollments: { include: { program: true, assessments: true } },
       employmentRecords: { include: { employer: true } },
       projects: true,
-      externalProfiles: true,
       careerTarget: true,
     },
   });
@@ -46,10 +45,8 @@ export default async function CareerIdentityPage() {
 
   const verifiedSkills = trainee.skills.filter(s => s.verifiedByAssessment || s.verifiedByEmployer);
   const unverifiedSkills = trainee.skills.filter(s => !s.verifiedByAssessment && !s.verifiedByEmployer);
-  const verifiedCerts = trainee.certifications.filter(c => c.verificationStatus === "VERIFIED" || c.verificationStatus === "PROVIDER_VERIFIED");
+  const verifiedCerts = trainee.credentials.filter(c => c.status === "VERIFIED");
   const currentJob = trainee.employmentRecords.find(e => e.isCurrent);
-  const githubProfile = trainee.externalProfiles.find(ep => ep.platform === "GITHUB");
-  const leetcodeProfile = trainee.externalProfiles.find(ep => ep.platform === "LEETCODE");
 
   async function updateIdentityAction(formData: FormData) {
     "use server";
@@ -102,29 +99,6 @@ export default async function CareerIdentityPage() {
           url: url || null,
           repoUrl: repoUrl || null,
         },
-      });
-    }
-
-    revalidatePath("/trainee/identity");
-  }
-
-  async function connectExternalAction(formData: FormData) {
-    "use server";
-    const userSession = await getCurrentUser();
-    if (!userSession) return;
-
-    const traineeProfile = await prisma.traineeProfile.findUnique({ where: { userId: userSession.id } });
-    if (!traineeProfile) return;
-
-    const platform = formData.get("platform") as string;
-    const username = formData.get("username") as string;
-    const profileUrl = formData.get("profileUrl") as string;
-
-    if (platform && username) {
-      await prisma.externalProfile.upsert({
-        where: { traineeId_platform: { traineeId: traineeProfile.id, platform } },
-        update: { username, profileUrl: profileUrl || null, isConnected: true },
-        create: { traineeId: traineeProfile.id, platform, username, profileUrl: profileUrl || null, isConnected: true },
       });
     }
 
@@ -214,8 +188,8 @@ export default async function CareerIdentityPage() {
             <p className="text-[11px] text-muted">Verified Skills</p>
           </div>
           <div className="text-center">
-            <p className="font-display font-bold text-2xl text-charcoal-800">{trainee.certifications.length}</p>
-            <p className="text-[11px] text-muted">Certifications</p>
+            <p className="font-display font-bold text-2xl text-charcoal-800">{trainee.credentials.length}</p>
+            <p className="text-[11px] text-muted">Credentials</p>
           </div>
           <div className="text-center">
             <p className="font-display font-bold text-2xl text-charcoal-800">{trainee.projects.length}</p>
@@ -328,24 +302,23 @@ export default async function CareerIdentityPage() {
               View Wallet →
             </a>
           </div>
-          {trainee.certifications.length === 0 ? (
-            <p className="text-xs text-muted py-4 text-center">No certifications recorded yet.</p>
+          {trainee.credentials.length === 0 ? (
+            <p className="text-xs text-muted py-4 text-center">No credentials recorded yet.</p>
           ) : (
             <div className="space-y-3">
-              {trainee.certifications.map(c => (
+              {trainee.credentials.map(c => (
                 <div key={c.id} className="p-3 rounded-xl bg-amber-50/50 border border-amber-100 flex items-center justify-between">
                   <div>
-                    <p className="font-semibold text-xs text-charcoal-800">{c.program.title}</p>
+                    <p className="font-semibold text-xs text-charcoal-800">{c.program?.title || c.title}</p>
                     <p className="text-[11px] text-muted font-mono">{c.certificateNumber}</p>
                     <p className="text-[11px] text-muted">{formatDate(c.issueDate)}</p>
                   </div>
                   <span className={`text-[10px] font-bold px-2 py-1 rounded-full border ${
-                    c.verificationStatus === "VERIFIED" ? "bg-emerald-50 text-emerald-800 border-emerald-200" :
-                    c.verificationStatus === "PROVIDER_VERIFIED" ? "bg-blue-50 text-blue-800 border-blue-200" :
-                    c.verificationStatus === "UPLOADED" ? "bg-amber-50 text-amber-800 border-amber-200" :
+                    c.status === "VERIFIED" ? "bg-emerald-50 text-emerald-800 border-emerald-200" :
+                    c.status === "PENDING_VERIFICATION" ? "bg-amber-50 text-amber-800 border-amber-200" :
                     "bg-gray-50 text-gray-700 border-gray-200"
                   }`}>
-                    {c.verificationStatus.replace(/_/g, " ")}
+                    {c.status.replace(/_/g, " ")}
                   </span>
                 </div>
               ))}
@@ -438,118 +411,6 @@ export default async function CareerIdentityPage() {
             Add Project
           </button>
         </form>
-      </div>
-
-      {/* External Evidence Connectors */}
-      <div className="bg-white rounded-3xl p-6 border border-border shadow-card space-y-4">
-        <div className="flex items-center gap-2 pb-3 border-b border-border/50">
-          <ExternalLink className="w-5 h-5 text-emerald-700" />
-          <h3 className="font-display font-bold text-base text-charcoal-800">Evidence Connectors</h3>
-        </div>
-
-        <p className="text-xs text-muted">
-          Connect external profiles to strengthen your skill evidence. Connected profiles are used as supporting evidence — not automatically verified.
-        </p>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          {/* GitHub */}
-          <div className="p-4 rounded-2xl border border-border space-y-2">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-gray-900 text-white flex items-center justify-center text-xs font-bold">G</div>
-              <div>
-                <p className="text-xs font-bold text-charcoal-800">GitHub</p>
-                {githubProfile?.isConnected ? (
-                  <p className="text-[10px] text-emerald-700 font-semibold flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3" /> @{githubProfile.username}
-                  </p>
-                ) : (
-                  <p className="text-[10px] text-muted">Not connected</p>
-                )}
-              </div>
-            </div>
-            {!githubProfile?.isConnected && (
-              <form action={connectExternalAction} className="space-y-2 text-xs">
-                <input type="hidden" name="platform" value="GITHUB" />
-                <input type="text" name="username" placeholder="GitHub username"
-                  className="w-full px-2 py-1.5 rounded-lg border border-border bg-white text-xs" />
-                <input type="url" name="profileUrl" placeholder="Profile URL (optional)"
-                  className="w-full px-2 py-1.5 rounded-lg border border-border bg-white text-xs" />
-                <button type="submit" className="w-full py-1.5 rounded-lg bg-charcoal-800 text-white text-xs font-semibold">
-                  Connect GitHub
-                </button>
-              </form>
-            )}
-          </div>
-
-          {/* LeetCode */}
-          <div className="p-4 rounded-2xl border border-border space-y-2">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-amber-500 text-white flex items-center justify-center text-xs font-bold">LC</div>
-              <div>
-                <p className="text-xs font-bold text-charcoal-800">LeetCode</p>
-                {leetcodeProfile?.isConnected ? (
-                  <p className="text-[10px] text-emerald-700 font-semibold flex items-center gap-1">
-                    <CheckCircle2 className="w-3 h-3" /> @{leetcodeProfile.username}
-                  </p>
-                ) : (
-                  <p className="text-[10px] text-muted">Not connected</p>
-                )}
-              </div>
-            </div>
-            {!leetcodeProfile?.isConnected && (
-              <form action={connectExternalAction} className="space-y-2 text-xs">
-                <input type="hidden" name="platform" value="LEETCODE" />
-                <input type="text" name="username" placeholder="LeetCode username"
-                  className="w-full px-2 py-1.5 rounded-lg border border-border bg-white text-xs" />
-                <input type="url" name="profileUrl" placeholder="Profile URL (optional)"
-                  className="w-full px-2 py-1.5 rounded-lg border border-border bg-white text-xs" />
-                <button type="submit" className="w-full py-1.5 rounded-lg bg-amber-600 text-white text-xs font-semibold">
-                  Connect LeetCode
-                </button>
-              </form>
-            )}
-          </div>
-
-          {/* Portfolio */}
-          <div className="p-4 rounded-2xl border border-border space-y-2">
-            {(() => {
-              const portfolio = trainee.externalProfiles.find(ep => ep.platform === "PORTFOLIO");
-              return (
-                <>
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-purple-600 text-white flex items-center justify-center text-xs font-bold">P</div>
-                    <div>
-                      <p className="text-xs font-bold text-charcoal-800">Portfolio</p>
-                      {portfolio?.isConnected ? (
-                        <p className="text-[10px] text-emerald-700 font-semibold flex items-center gap-1">
-                          <CheckCircle2 className="w-3 h-3" /> Connected
-                        </p>
-                      ) : (
-                        <p className="text-[10px] text-muted">Not connected</p>
-                      )}
-                    </div>
-                  </div>
-                  {!portfolio?.isConnected && (
-                    <form action={connectExternalAction} className="space-y-2 text-xs">
-                      <input type="hidden" name="platform" value="PORTFOLIO" />
-                      <input type="text" name="username" placeholder="Portfolio name"
-                        className="w-full px-2 py-1.5 rounded-lg border border-border bg-white text-xs" />
-                      <input type="url" name="profileUrl" placeholder="Portfolio URL *"
-                        className="w-full px-2 py-1.5 rounded-lg border border-border bg-white text-xs" />
-                      <button type="submit" className="w-full py-1.5 rounded-lg bg-purple-700 text-white text-xs font-semibold">
-                        Connect Portfolio
-                      </button>
-                    </form>
-                  )}
-                </>
-              );
-            })()}
-          </div>
-        </div>
-
-        <p className="text-[11px] text-muted italic">
-          Note: Connecting a profile does not automatically verify your skills. Evidence from external profiles is labelled &quot;UNVERIFIED&quot; until reviewed by a training provider or employer.
-        </p>
       </div>
 
       {/* Employment */}

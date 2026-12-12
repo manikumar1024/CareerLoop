@@ -15,7 +15,7 @@ export default async function CareerTimelinePage() {
     where: { userId: user.id },
     include: {
       enrollments: { include: { program: true, assessments: true } },
-      certifications: { include: { program: true } },
+      credentials: { include: { program: true } },
       employmentRecords: { include: { employer: true } },
       selfEmployments: true,
       apprenticeships: true,
@@ -61,15 +61,15 @@ export default async function CareerTimelinePage() {
     });
   });
 
-  trainee.certifications.forEach(c => {
+  trainee.credentials.forEach(c => {
     events.push({
       id: `cert-${c.id}`,
       type: "CERTIFICATION",
-      title: `Certified: ${c.program.title}`,
+      title: `Certified: ${c.program?.title || c.title}`,
       subtitle: `${c.issuingAuthority} · ${c.certificateNumber}`,
       date: c.issueDate,
-      details: `Status: ${c.verificationStatus.replace(/_/g, " ")}`,
-      isVerified: c.verificationStatus === "VERIFIED" || c.verificationStatus === "PROVIDER_VERIFIED",
+      details: `Status: ${c.status.replace(/_/g, " ")}`,
+      isVerified: c.status === "VERIFIED" || c.status === "PROVIDER_VERIFIED",
     });
   });
 

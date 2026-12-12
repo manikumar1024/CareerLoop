@@ -27,7 +27,7 @@ export default async function AdminProvidersPage() {
               },
             },
           },
-          certifications: true,
+          credentials: true,
         },
       },
     },
@@ -73,7 +73,7 @@ export default async function AdminProvidersPage() {
               <tbody className="divide-y divide-border/60">
                 {providers.map((p) => {
                   const enrollments = p.programs.flatMap((pr) => pr.enrollments);
-                  const totalCertified = p.programs.reduce((acc, pr) => acc + pr.certifications.length, 0);
+                  const totalCertified = p.programs.reduce((acc, pr) => acc + pr.credentials.length, 0);
                   const placed = enrollments.filter(
                     (e) =>
                       e.trainee.employmentRecords.length > 0 ||

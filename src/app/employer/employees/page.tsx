@@ -29,7 +29,7 @@ export default async function EmployerEmployeesPage() {
         include: {
           user: true,
           skills: { include: { skill: true } },
-          certifications: { include: { program: true } },
+          credentials: { include: { program: true } },
           followUps: { where: { isCompleted: true }, orderBy: { milestoneDays: "desc" } },
         },
       },
