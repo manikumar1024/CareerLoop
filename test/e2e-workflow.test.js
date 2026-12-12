@@ -268,13 +268,22 @@ async function runE2EWorkflowTests() {
     await prisma.user.deleteMany({ where: { id: { in: [providerUser.id, studentUser.id] } } });
 
     console.log("\n==================================================");
-    console.log(`🎉 ALL E2E INTEGRATION TESTS PASSED: ${passed} Passed, ${failed} Failed`);
+    if (failed > 0) {
+      console.error(`❌ E2E TESTS FAILED: ${passed} Passed, ${failed} Failed`);
+    } else {
+      console.log(`✅ ALL E2E INTEGRATION TESTS PASSED: ${passed} Passed, 0 Failed`);
+    }
     console.log("==================================================");
   } catch (err) {
     console.error("E2E Test Failure:", err);
-    process.exit(1);
+    failed++;
   } finally {
     await prisma.$disconnect();
+  }
+
+  // Fail the process when any assertion failed — required for CI gating
+  if (failed > 0) {
+    process.exit(1);
   }
 }
 

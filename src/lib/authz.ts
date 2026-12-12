@@ -167,12 +167,17 @@ export async function requireAuth(options?: {
     };
   }
 
-  const requireEmailVerified = options?.requireEmailVerified ?? true;
+  // Email verification is mandatory only for privileged institutional roles.
+  // Ordinary TRAINEE accounts may use the platform without email verification,
+  // but privileged roles must have verified identity.
+  const isPrivilegedRole = PRIVILEGED_ROLES.includes(role);
+  const requireEmailVerified =
+    options?.requireEmailVerified ?? isPrivilegedRole;
   if (requireEmailVerified && !dbUser.emailVerified) {
     return {
       ok: false,
       response: NextResponse.json(
-        { error: "Email verification required" },
+        { error: "Email verification required for this account type" },
         { status: 403 }
       ),
     };

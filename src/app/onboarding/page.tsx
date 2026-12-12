@@ -167,45 +167,40 @@ export default function OnboardingPage() {
     setError(null);
 
     try {
-      // Step 1: Create profile + role
+      // Single unified onboarding call — atomically creates profile + career target
+      const payload =
+        form.role === "TRAINEE"
+          ? {
+              role: "TRAINEE" as const,
+              district: form.district.trim() || undefined,
+              state: form.state.trim() || undefined,
+              educationLevel: form.educationLevel || undefined,
+              currentStatus: form.currentStatus || undefined,
+              targetRole: form.targetRole || undefined,
+              targetIndustry: form.targetIndustry || undefined,
+              employmentType: form.employmentType || undefined,
+              workMode: form.workMode || undefined,
+            }
+          : {
+              role: form.role,
+              orgName: form.orgName.trim(),
+              district: form.district.trim() || undefined,
+              state: form.state.trim() || undefined,
+            };
+
       const res = await fetch("/api/onboarding", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          role: form.role,
-          district: form.district.trim() || undefined,
-          state: form.state.trim() || undefined,
-          // Only send orgName when it's actually needed and non-empty
-          ...(form.role !== "TRAINEE" && form.orgName.trim()
-            ? { orgName: form.orgName.trim() }
-            : {}),
-        }),
+        body: JSON.stringify(payload),
       });
 
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Failed to complete onboarding.");
+        const msg = data.error?.message || data.error || "Failed to complete onboarding.";
+        throw new Error(msg);
       }
 
       const onboardingData = await res.json();
-
-      // Step 2: If trainee with career target, save it
-      if (isTrainee && form.targetRole) {
-        const careerRes = await fetch("/api/trainee/onboarding-career-target", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            targetRole: form.targetRole,
-            industry: form.targetIndustry || null,
-            employmentType: form.employmentType,
-            workMode: form.workMode,
-          }),
-        });
-        if (!careerRes.ok) {
-          // Career target failure is non-blocking — profile was created
-          console.warn("Career target save failed — will retry in dashboard");
-        }
-      }
 
       await update({ role: form.role });
 

@@ -156,8 +156,8 @@ model TraineeProfile {
   dateOfBirth      DateTime?
   age              Int?
   gender           String?
-  district         String
-  state            String          @default("National")
+  district         String?
+  state            String?
   educationLevel   String?
   phone            String?
   bio              String?
@@ -165,7 +165,7 @@ model TraineeProfile {
   resumeFileName   String?
   resumeParsedData String?         // JSON cache of extracted resume competencies & metadata
   resumeUploadedAt DateTime?
-  currentStatus    String          @default("TRAINING") // TRAINING, CERTIFIED, EMPLOYED, SELF_EMPLOYED, APPRENTICESHIP, UNEMPLOYED, FURTHER_STUDIES
+  currentStatus    String          @default("REGISTERED") // REGISTERED, TRAINING, CERTIFIED, EMPLOYED, SELF_EMPLOYED, APPRENTICESHIP, UNEMPLOYED, FURTHER_STUDIES
   createdAt        DateTime        @default(now())
   updatedAt        DateTime        @updatedAt
 
@@ -325,8 +325,8 @@ model EmployerProfile {
   userId             String             @unique
   companyName        String
   industry           String
-  district           String
-  state              String             @default("National")
+  district           String?
+  state              String?
   companySize        String?
   website            String?
   contactEmail       String
@@ -347,8 +347,8 @@ model TrainingProviderProfile {
   institutionName     String
   accreditationNumber String?
   centerType          String            @default("Vocational Skill Center")
-  district            String
-  state               String            @default("National")
+  district            String?
+  state               String?
   contactEmail        String
   isVerified          Boolean           @default(false)
   createdAt           DateTime          @default(now())

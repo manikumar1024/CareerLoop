@@ -130,8 +130,11 @@ export const authOptions: NextAuthOptions = {
           throw new Error("This account has been suspended or deactivated.");
         }
 
-        // Enforce email verification for password-based accounts
-        if (!user.emailVerified) {
+        // Email verification is optional for ordinary TRAINEE accounts.
+        // Privileged roles (TRAINING_PROVIDER, EMPLOYER, GOVERNMENT_ADMIN, SYSTEM_ADMIN)
+        // require verified identity before accessing restricted institutional workflows.
+        const isPrivilegedRole = !["TRAINEE"].includes(user.role);
+        if (isPrivilegedRole && !user.emailVerified) {
           throw new Error("EMAIL_NOT_VERIFIED");
         }
 
@@ -248,12 +251,14 @@ export const authOptions: NextAuthOptions = {
                 type: account.type,
                 provider: account.provider,
                 providerAccountId: account.providerAccountId,
-                access_token: account.access_token,
-                refresh_token: account.refresh_token,
-                expires_at: account.expires_at,
+                // Store only the providerAccountId link — do not persist access/refresh/identity tokens
+                // that are not required for any supported CareerLoop functionality.
+                access_token: null,
+                refresh_token: null,
+                expires_at: null,
                 token_type: account.token_type,
-                scope: account.scope,
-                id_token: account.id_token,
+                scope: "openid email profile",
+                id_token: null,
               },
             },
           },

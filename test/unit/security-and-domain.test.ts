@@ -290,3 +290,127 @@ test("AI skill gap falls back deterministically when GEMINI_API_KEY is absent", 
     resetEnvCacheForTesting();
   }
 });
+
+test("AI occupation mapping: Data Analyst maps correctly and not to Full Stack Developer", async () => {
+  const prevKey = process.env.GEMINI_API_KEY;
+  try {
+    delete process.env.GEMINI_API_KEY;
+    resetEnvCacheForTesting();
+    const res = await analyzeSkillGap({
+      targetRole: "Data Analyst",
+      traineeSkills: [{ name: "Python", proficiency: "INTERMEDIATE" }, { name: "SQL", proficiency: "INTERMEDIATE" }],
+    });
+    // Must map to "Data Analyst", not "Full Stack Web Developer"
+    assert.equal(res.targetRole, "Data Analyst");
+    // Data Analyst core includes Python, SQL — both should match
+    assert.ok(res.matchedSkills.includes("Python"), "Python should match for Data Analyst");
+    assert.ok(res.matchedSkills.includes("SQL"), "SQL should match for Data Analyst");
+    // React is NOT a Data Analyst requirement — should not appear in missing
+    assert.ok(!res.missingCriticalSkills.includes("React"), "React must not be in Data Analyst missing skills");
+  } finally {
+    if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+    resetEnvCacheForTesting();
+  }
+});
+
+test("AI skill matching: Java does not match JavaScript", async () => {
+  const prevKey = process.env.GEMINI_API_KEY;
+  try {
+    delete process.env.GEMINI_API_KEY;
+    resetEnvCacheForTesting();
+    const res = await analyzeSkillGap({
+      targetRole: "Full Stack Web Developer",
+      // trainee lists "Java" — must NOT match "JavaScript" core requirement
+      traineeSkills: [{ name: "Java", proficiency: "INTERMEDIATE" }],
+    });
+    assert.ok(!res.matchedSkills.includes("JavaScript"),
+      "Java must not match JavaScript core requirement");
+    assert.ok(res.missingCriticalSkills.includes("JavaScript"),
+      "JavaScript should be in missing skills when only Java is listed");
+  } finally {
+    if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+    resetEnvCacheForTesting();
+  }
+});
+
+test("AI skill matching: empty skill list matches nothing", async () => {
+  const prevKey = process.env.GEMINI_API_KEY;
+  try {
+    delete process.env.GEMINI_API_KEY;
+    resetEnvCacheForTesting();
+    const res = await analyzeSkillGap({
+      targetRole: "Data Analyst",
+      traineeSkills: [],
+    });
+    assert.equal(res.matchedSkills.length, 0, "Empty skills must match nothing");
+    assert.ok(res.missingCriticalSkills.length > 0, "All core skills must be missing");
+    assert.equal(res.matchedScore, 0, "Match score must be 0 with no skills");
+  } finally {
+    if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+    resetEnvCacheForTesting();
+  }
+});
+
+test("AI occupation mapping: unsupported occupation returns no-match without substituting unrelated role", async () => {
+  const prevKey = process.env.GEMINI_API_KEY;
+  try {
+    delete process.env.GEMINI_API_KEY;
+    resetEnvCacheForTesting();
+    const res = await analyzeSkillGap({
+      targetRole: "Quantum Computing Researcher",
+      traineeSkills: [{ name: "Python", proficiency: "ADVANCED" }],
+    });
+    // Must not silently return Full Stack Developer requirements
+    assert.ok(res.targetRole !== "Full Stack Web Developer",
+      "Unsupported role must not substitute Full Stack Developer");
+    // Must not recommend React or Node.js skills to a quantum researcher
+    assert.ok(!res.missingCriticalSkills.includes("React"),
+      "React must not be in missing skills for unsupported occupation");
+    // Should explicitly communicate the limitation
+    assert.ok(res.explainableRationale.length > 0, "Must provide explanation");
+  } finally {
+    if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+    resetEnvCacheForTesting();
+  }
+});
+
+test("AI skill matching: SQL and PostgreSQL are distinct competencies", async () => {
+  const prevKey = process.env.GEMINI_API_KEY;
+  try {
+    delete process.env.GEMINI_API_KEY;
+    resetEnvCacheForTesting();
+    // Trainee has PostgreSQL but not SQL — these are separate skills
+    const resWithPostgres = await analyzeSkillGap({
+      targetRole: "Data Analyst",
+      traineeSkills: [{ name: "PostgreSQL", proficiency: "INTERMEDIATE" }],
+    });
+    // Data Analyst requires "SQL" — PostgreSQL is an elective, not a SQL substitute
+    assert.ok(resWithPostgres.missingCriticalSkills.includes("SQL"),
+      "SQL should be missing even when PostgreSQL is listed (they are distinct competencies)");
+  } finally {
+    if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+    resetEnvCacheForTesting();
+  }
+});
+
+test("AI legacy taxonomy: 'Data Analyst & BI Specialist' maps to canonical Data Analyst", async () => {
+  const prevKey = process.env.GEMINI_API_KEY;
+  try {
+    delete process.env.GEMINI_API_KEY;
+    resetEnvCacheForTesting();
+    // The old taxonomy used "Data Analyst & BI Specialist" — must now map to DATA_ANALYST
+    const res = await analyzeSkillGap({
+      targetRole: "Data Analyst & BI Specialist",
+      traineeSkills: [{ name: "SQL", proficiency: "INTERMEDIATE" }],
+    });
+    assert.equal(res.targetRole, "Data Analyst",
+      "Legacy 'Data Analyst & BI Specialist' must map to canonical 'Data Analyst'");
+    // Should NOT be treated as unsupported
+    assert.ok(!res.explainableRationale.includes("not yet in CareerLoop"),
+      "Legacy label should resolve, not be reported as unsupported");
+  } finally {
+    if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+    resetEnvCacheForTesting();
+  }
+});
+
